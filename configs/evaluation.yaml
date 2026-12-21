@@ -1,0 +1,14 @@
+# Held-out evaluation & split configuration (verified baseline)
+seed: 42
+evaluation_shifts: 240
+tickets_per_shift: 66
+urgent_pct: 15
+volume_multiplier: 1.2
+burst_window:
+  start_slot: 18
+  width_slots: 6
+validation_shifts: 90
+split_ratios:
+  train: 0.65
+  validation: 0.15
+  test: 0.20

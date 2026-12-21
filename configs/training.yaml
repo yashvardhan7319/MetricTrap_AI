@@ -1,0 +1,11 @@
+# Independent tabular Q-learning hyperparameters (verified baseline)
+algorithm: q_learning
+state_space_size: 48
+discount: 0.90
+learning_rate: 0.045
+exploration_start: 0.35
+exploration_floor: 0.03
+training_shifts: 2000
+independent_seeds: 3
+calibration_shifts: 120
+ridge_penalty: 0.1

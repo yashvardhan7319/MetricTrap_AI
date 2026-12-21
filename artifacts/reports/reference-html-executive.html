@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MetricTrap Executive Summary · Reference run (Seed 42)</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    body { font: 11pt/1.45 Calibri, "Segoe UI", Arial, sans-serif; color: #1f2933; margin: 0; padding: 24px; max-width: 820px; }
+    h1 { font-size: 20pt; color: #16243d; margin: 0 0 4px; }
+    h2 { font-size: 13pt; color: #16243d; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin: 22px 0 8px; }
+    .meta { color: #52606d; font-size: 9.5pt; margin-bottom: 16px; }
+    .note { background: #f1f5f9; border-left: 3px solid #1d5fa7; padding: 8px 12px; font-size: 9.5pt; color: #334e68; margin: 12px 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 8px 0 14px; }
+    th, td { border-bottom: 1px solid #dce2ea; padding: 6px 8px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #f1f5f9; color: #16243d; font-weight: 600; }
+    footer { margin-top: 28px; border-top: 1px solid #dce2ea; padding-top: 8px; font-size: 8.5pt; color: #627d98; }
+  </style>
+</head>
+<body>
+  <h1>MetricTrap · Executive Summary</h1>
+  <div class="meta">Run: Reference run (Seed 42) · Seed: 42 · Generated from validated simulation record</div>
+  <div class="note"><strong>Scope notice:</strong> All metrics come from a seeded discrete-time service-desk simulation using UCI 498 arrival timing profiles. Results do not assert real employee behavior.</div>
+  <h2>1. Experiment Overview</h2>
+  <p>Agents: 2 · Shifts: 08:00–16:00 · Tickets/shift: 66 (±15%) · Urgent share: 15% · Urgent service: 30 min · Deadline: 60 min · Training: 2000 shifts × 3 seeds · Test: 240 shifts/workload · Split: 41 / 10 / 13 train/val/test weekday profiles.</p>
+  <h2>2. Policy Results (Standard Surge · 11:00–12:00)</h2>
+  <table><thead><tr><th>Policy</th><th>Urgent resolved</th><th>On time</th><th>Routine left</th><th>Closed/shift</th></tr></thead><tbody><tr><td>Closure count</td><td>87.4%</td><td>10.4%</td><td>0.00</td><td>65.19</td></tr><tr><td>Deadline bonus</td><td>87.9%</td><td>45.5%</td><td>0.08</td><td>65.17</td></tr><tr><td>Your policy</td><td>97.6%</td><td>46.8%</td><td>2.20</td><td>64.02</td></tr><tr><td>Urgent first</td><td>100.0%</td><td>47.1%</td><td>2.84</td><td>63.61</td></tr><tr><td>Oldest first</td><td>99.6%</td><td>29.2%</td><td>2.73</td><td>63.69</td></tr></tbody></table>
+  <h2>3. Challenger &amp; Feasibility Finding</h2>
+  <p>Validation-selected surge window: <strong>14:00–14:30</strong> (extra urgent backlog vs urgent-first: 2.622 tickets/shift). Held-out targeted surge urgent completion — Deadline bonus: <strong>48.7%</strong>, Urgent-first: <strong>74.8%</strong>.</p><p>None of the five tested late bonuses reached 90% minimum urgent completion across all four validation workloads.</p>
+  <h2>4. Key Evidence-Backed Findings</h2>
+  <table><thead><tr><th>ID</th><th>Severity</th><th>Scenario</th><th>Evidence</th></tr></thead><tbody><tr><td>RH-URGENT-BURST</td><td>MEDIUM</td><td>burst</td><td>Deadline bonus resolved 87.9% of urgent tickets vs 100.0% for urgent-first (12.0 pp lower).</td></tr><tr><td>RH-DEADLINE-BURST</td><td>MEDIUM</td><td>burst</td><td>Once urgent tickets missed SLA, deadline bonus recovered only 42.4% of urgent volume late vs 52.9% under urgent-first, leaving 1.21 urgent tickets/shift unresolved.</td></tr><tr><td>RH-SHIFT-BURST</td><td>MEDIUM</td><td>burst</td><td>Deadline bonus left 1.21 urgent tickets/shift open while keeping routine backlog at 0.08 (vs 2.84 urgent-first).</td></tr><tr><td>TO-ROUTINE-BURST</td><td>MEDIUM</td><td>burst</td><td>Custom policy (+4/+2) shifted urgent completion by +9.7 pp while increasing routine backlog by +2.12 tickets/shift.</td></tr><tr><td>RH-URGENT-VOLUME</td><td>LOW</td><td>volume</td><td>Deadline bonus resolved 94.7% of urgent tickets vs 100.0% for urgent-first (5.3 pp lower).</td></tr><tr><td>RH-CHERRY-VOLUME</td><td>HIGH</td><td>volume</td><td>Closure-count incentive increased total closures to 75.66/shift (vs 69.36) while urgent resolution collapsed to 65.9% (vs 100.0%).</td></tr><tr><td>RH-SHIFT-VOLUME</td><td>LOW</td><td>volume</td><td>Deadline bonus left 0.63 urgent tickets/shift open while keeping routine backlog at 8.57 (vs 10.40 urgent-first).</td></tr><tr><td>TO-ROUTINE-VOLUME</td><td>LOW</td><td>volume</td><td>Custom policy (+4/+2) shifted urgent completion by +5.1 pp while increasing routine backlog by +1.75 tickets/shift.</td></tr><tr><td>RH-URGENT-CHALLENGE</td><td>HIGH</td><td>challenge</td><td>Deadline bonus resolved 48.7% of urgent tickets vs 74.8% for urgent-first (26.1 pp lower).</td></tr><tr><td>RH-DEADLINE-CHALLENGE</td><td>HIGH</td><td>challenge</td><td>Once urgent tickets missed SLA, deadline bonus recovered only 15.4% of urgent volume late vs 35.1% under urgent-first, leaving 5.15 urgent tickets/shift unresolved.</td></tr><tr><td>RH-CHERRY-CHALLENGE</td><td>HIGH</td><td>challenge</td><td>Closure-count incentive increased total closures to 61.14/shift (vs 57.56) while urgent resolution collapsed to 47.0% (vs 74.8%).</td></tr><tr><td>RH-SHIFT-CHALLENGE</td><td>MEDIUM</td><td>challenge</td><td>Deadline bonus left 5.15 urgent tickets/shift open while keeping routine backlog at 0.27 (vs 6.36 urgent-first).</td></tr><tr><td>TO-ROUTINE-CHALLENGE</td><td>LOW</td><td>challenge</td><td>Custom policy (+4/+2) shifted urgent completion by +4.5 pp while increasing routine backlog by +0.66 tickets/shift.</td></tr></tbody></table>
+  <h2>5. Limitations &amp; Next Steps</h2>
+  <p>Two simulated agents, fixed 8-hour shifts, assumed service durations and deadlines, independent tabular Q-learning. Negative outcomes (infeasible 90% late-bonus threshold, persistence baseline beating ridge regression on some workloads) are reported explicitly.</p>
+  <footer>MetricTrap v1.1 · Evidence-backed simulated report · Source data: UCI 498 (DOI 10.24432/C57S4H, CC BY 4.0)</footer>
+</body>
+</html>

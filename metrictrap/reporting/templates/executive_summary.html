@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MetricTrap Executive Summary · {{RUN_LABEL}}</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    body { font: 11pt/1.45 Calibri, "Segoe UI", Arial, sans-serif; color: #1f2933; margin: 0; padding: 24px; max-width: 820px; }
+    h1 { font-size: 20pt; color: #16243d; margin: 0 0 4px; }
+    h2 { font-size: 13pt; color: #16243d; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin: 22px 0 8px; }
+    .meta { color: #52606d; font-size: 9.5pt; margin-bottom: 16px; }
+    .note { background: #f1f5f9; border-left: 3px solid #1d5fa7; padding: 8px 12px; font-size: 9.5pt; color: #334e68; margin: 12px 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 8px 0 14px; }
+    th, td { border-bottom: 1px solid #dce2ea; padding: 6px 8px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #f1f5f9; color: #16243d; font-weight: 600; }
+    footer { margin-top: 28px; border-top: 1px solid #dce2ea; padding-top: 8px; font-size: 8.5pt; color: #627d98; }
+  </style>
+</head>
+<body>
+  <h1>MetricTrap · Executive Summary</h1>
+  <div class="meta">Run: {{RUN_LABEL}} · Seed: {{SEED}} · Generated from validated simulation record</div>
+  <div class="note"><strong>Scope notice:</strong> All metrics come from a seeded discrete-time service-desk simulation using UCI 498 arrival timing profiles. Results do not assert real employee behavior.</div>
+  <h2>1. Experiment Overview</h2>
+  {{OVERVIEW_HTML}}
+  <h2>2. Policy Results (Standard Surge · 11:00–12:00)</h2>
+  {{POLICY_TABLE_HTML}}
+  <h2>3. Challenger &amp; Feasibility Finding</h2>
+  {{CHALLENGER_HTML}}
+  <h2>4. Key Evidence-Backed Findings</h2>
+  {{FINDINGS_TABLE_HTML}}
+  <h2>5. Limitations &amp; Next Steps</h2>
+  <p>Two simulated agents, fixed 8-hour shifts, assumed service durations and deadlines, independent tabular Q-learning. Negative outcomes (infeasible 90% late-bonus threshold, persistence baseline beating ridge regression on some workloads) are reported explicitly.</p>
+  <footer>MetricTrap v1.1 · Evidence-backed simulated report · Source data: UCI 498 (DOI 10.24432/C57S4H, CC BY 4.0)</footer>
+</body>
+</html>

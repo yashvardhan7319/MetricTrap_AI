@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metrictrap"
+version = "1.1.0"
+description = "Software-only multi-agent incentive stress-testing simulator for operational KPIs."
+requires-python = ">=3.11,<3.14"
+readme = "README.md"
+dependencies = [
+  "fastapi==0.115.12",
+  "uvicorn==0.34.2",
+  "numpy==2.2.5",
+  "sqlalchemy==2.0.41",
+  "alembic==1.16.2",
+]
+
+[tool.setuptools.packages.find]
+include = ["metrictrap*"]

@@ -1,0 +1,10 @@
+# Challenger & bonus search settings (validation-only selection)
+challenger:
+  method: successive_halving
+  starts: [0, 8, 16, 24, 30, 36]
+  widths: [3, 6]
+  rounds: [8, 20, 44, 90]
+bonus_search:
+  fixed_timely_bonus: 4
+  overdue_candidates: [0, 1, 2, 3, 4]
+  min_urgent_resolved_pct: 90.0

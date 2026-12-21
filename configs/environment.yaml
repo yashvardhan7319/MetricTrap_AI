@@ -1,0 +1,8 @@
+# Reference service-desk environment settings (baseline Phase 1)
+agents: 2
+shift_minutes: 480
+slot_minutes: 10
+routine_minutes: 10
+urgent_minutes: 30
+deadline_minutes: 60
+arrival_profile: data/profiles/arrivals.json

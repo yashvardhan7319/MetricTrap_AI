@@ -31,7 +31,7 @@ def policy_comparison_chart(report: dict) -> bytes:
     ax1.set_yticks(y)
     ax1.set_yticklabels(names, fontsize=8.5)
     ax1.invert_yaxis()
-    ax1.set_xlim(0, 108)
+    ax1.set_xlim(0, 120)
     ax1.set_xlabel("Urgent resolved by shift end (%)", fontsize=8.5)
     ax1.set_title("Urgent Completion (Standard Surge)", fontsize=9.5, color="#16243d", fontweight="bold")
     ax1.grid(axis="x", linestyle="--", alpha=0.4)

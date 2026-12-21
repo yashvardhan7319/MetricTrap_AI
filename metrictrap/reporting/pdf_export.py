@@ -65,7 +65,8 @@ def render_pdf(report: dict, mode: str = "executive", run_label: str | None = No
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(SLATE)
         canvas.drawString(16 * mm, A4[1] - 11 * mm, f"MetricTrap Research Report · {label}")
-        canvas.drawRightString(A4[0] - 16 * mm, A4[1] - 11 * mm, f"Seed {s['seed']} · Run {str(run_id)[:12]}")
+        short_id = str(run_id) if len(str(run_id)) <= 16 else str(run_id)[:8]
+        canvas.drawRightString(A4[0] - 16 * mm, A4[1] - 11 * mm, f"Seed {s['seed']} · Run {short_id}")
         canvas.drawString(16 * mm, 10 * mm, "Simulated service-desk evidence · Source timing: UCI 498 (CC BY 4.0)")
         canvas.drawRightString(A4[0] - 16 * mm, 10 * mm, f"Page {doc.page}")
         canvas.restoreState()
@@ -161,7 +162,7 @@ def render_pdf(report: dict, mode: str = "executive", run_label: str | None = No
         f_rows.append([item["id"], item["severity"].upper(), item["scenario"], Paragraph(item["note"], ParagraphStyle("Cell", parent=body_s, fontSize=7.8, leading=10))])
     if len(f_rows) == 1:
         f_rows.append(["NONE", "LOW", "all", "No discrepancies exceeded configured thresholds."])
-    story.append(_styled_table(f_rows, col_widths=[34 * mm, 18 * mm, 22 * mm, 100 * mm]))
+    story.append(_styled_table(f_rows, col_widths=[44 * mm, 17 * mm, 21 * mm, 92 * mm]))
 
     # 6. Counterfactual, World Model, Challenger & Optimization
     story.append(Paragraph("6. Counterfactual, World Model, Challenger & Policy Optimization", h1_s))

@@ -400,9 +400,16 @@ Features summarize observable service outcomes and decisions. The simulator's la
 <details>
 <summary>View Detection</summary>
 
-![Single-seed analytics comparing the selected supervised detector with the anomaly baseline](docs/screenshots/detection.png)
+![Single-seed analytics comparing the selected supervised detector with the anomaly baseline and cross-source causal effects](docs/screenshots/detection.png)
 
-This dashboard shows one seed and 240 policy-shift observations. The [benchmark below](#reward-hacking-detection) pools ten seeds.
+This dashboard shows one seed and 240 policy-shift observations alongside multi-seed cross-source causal effects. The [benchmark below](#reward-hacking-detection) pools ten seeds.
+
+</details>
+
+<details>
+<summary>View Independent Detector Validation</summary>
+
+![Live independent detector validation dashboard displaying frozen BPI 2013 and BPI 2014 transfer results, half-shift warning, confusion matrix, calibration, ROC and PR curves](docs/screenshots/independent-validation-ui.png)
 
 </details>
 

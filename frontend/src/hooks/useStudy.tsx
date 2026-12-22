@@ -21,6 +21,7 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
   const [saved, setSaved] = useState<StudyResult<T>>()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [selection, setSelection] = useState('')
   const [history, setHistory] = useState<StudyRow[]>([])
@@ -33,6 +34,7 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
   useEffect(() => {
     if (!online || !parent) return
     let timer: ReturnType<typeof setTimeout>
+    let consecutiveFailures = 0
     const controller = new AbortController()
     const signal = controller.signal
     async function load() {
@@ -51,8 +53,16 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
         } else if (row && ['running', 'queued', 'cancelling'].includes(row.status)) {
           timer = setTimeout(load, 1000)
         }
+        if (!signal.aborted) {
+          consecutiveFailures = 0
+          setLoadError('')
+        }
       } catch (err) {
-        if (!signal.aborted) setError(String(err))
+        if (signal.aborted) return
+        consecutiveFailures += 1
+        setLoadError('Unable to refresh analysis. ' + String(err))
+        // A brief connection failure should not abandon a saved background job.
+        timer = setTimeout(load, Math.min(1000 * consecutiveFailures, 5000))
       }
     }
     void load()
@@ -74,8 +84,11 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ parent, kind, policy_key: policy, ...options })
       })
+      const row = { ...created, kind, policy_key: policy }
+      setJob(row)
+      setHistory((previous) => [row, ...previous.filter((item) => item.id !== row.id)])
       setSelection(created.id)
-      setLoaded('')
+      setLoaded(identity)
       setSaved(undefined)
       setRefresh((n) => n + 1)
     } catch (err) {
@@ -150,9 +163,9 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
           )}
         </div>
       )}
-      {error && (
+      {(error || loadError) && (
         <p className="error" role="alert">
-          {error}
+          {error || loadError}
         </p>
       )}
     </>

@@ -1,6 +1,7 @@
 // Run via python -m tests.browser_suite against a fresh temporary database.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, firefox, webkit } from 'playwright-core'
 
 const url = process.env.METRICTRAP_TEST_URL
@@ -30,6 +31,39 @@ try {
     if (!(await target.isVisible())) await button('Menu').click()
     await target.click()
     await page.getByRole('heading', { name, level: 1, exact: true }).waitFor()
+  }
+  const runStudy = async (kind, action) => {
+    const control = button(action)
+    await control.scrollIntoViewIfNeeded()
+    const [response] = await Promise.all([
+      page.waitForResponse((res) => {
+        const request = res.request()
+        return new URL(res.url()).pathname === '/api/studies' && request.method() === 'POST' &&
+          request.postDataJSON()?.kind === kind
+      }, { timeout: 20000 }),
+      control.click()
+    ])
+    assert.equal(response.status(), 202, kind + ' submission: ' + await response.text())
+    const { id } = await response.json()
+    assert.ok(id, kind + ' returned no study ID')
+    console.log('Submitted ' + kind + ' (' + id + ')')
+    // Observe the real job through the API, then require its exact report link in
+    // the UI. This distinguishes worker failures from submission or rendering races.
+    const deadline = Date.now() + 90000
+    let state
+    while (Date.now() < deadline) {
+      const jobResponse = await page.request.get(url + '/api/runs/' + id)
+      assert.ok(jobResponse.ok(), kind + ' status request failed')
+      state = await jobResponse.json()
+      if (state.status === 'completed') break
+      assert.ok(['queued', 'running', 'cancelling'].includes(state.status),
+        kind + ' job ' + id + ' ' + state.status + ': ' + (state.error || state.stage))
+      await delay(500)
+    }
+    assert.equal(state?.status, 'completed', kind + ' job ' + id + ' timed out: ' + JSON.stringify(state))
+    const link = page.locator('a[href="/api/runs/' + id + '/report"]')
+    await link.waitFor({ timeout: 20000 })
+    return link
   }
   const checkLayout = async (where) => {
     const issues = await page.evaluate(() => {
@@ -108,10 +142,9 @@ try {
   assert.equal(await page.locator('.agent-card').count(), 3)
   await checkLayout('replay')
   await visit('Challenger')
-  await button('Compare challenger methods').click()
+  const challenger = await runStudy('challenger', 'Compare challenger methods')
   const study = page.getByRole('link', { name: 'Analysis JSON' })
-  await study.waitFor({ timeout: 60000 })
-  const href = await study.getAttribute('href')
+  const href = await challenger.getAttribute('href')
   await checkLayout('challenger')
   await page.reload()
   await visit('Experiment History')
@@ -119,31 +152,24 @@ try {
   await page.getByText(/3 simulated agents/).waitFor()
   await visit('Challenger')
   assert.equal(await study.getAttribute('href'), href)
-  for (const [name, action] of [
-    ['World Model', 'Run world model benchmark'],
-    ['Optimizer', 'Compute Pareto frontier'],
-    ['Analytics', 'Run detection & causal check'],
-    ['Model Tournament', 'Run RL tournament']
+  for (const [name, kind, action] of [
+    ['World Model', 'forecast', 'Run world model benchmark'],
+    ['Optimizer', 'optimizer', 'Compute Pareto frontier'],
+    ['Analytics', 'analytics', 'Run detection & causal check'],
+    ['Model Tournament', 'tournament', 'Run RL tournament']
   ]) {
     await visit(name)
-    await button(action).click()
-    await study.waitFor({ timeout: 90000 })
+    await runStudy(kind, action)
     if (name === 'Analytics') await page.getByText(/· high volume/).first().waitFor()
     await checkLayout(name + ' results')
   }
   await visit('Analytics')
   // Wait for saved Analytics results above IndependentValidation so layout settles before clicking.
   await page.getByText(/· high volume/).first().waitFor()
-  await Promise.all([
-    page.waitForResponse((res) => res.url().endsWith('/api/studies') && res.request().method() === 'POST' && res.ok()),
-    button('Train and freeze detectors').click()
-  ])
-  await page.getByText(/Development selection:/).waitFor({ timeout: 90000 })
-  await Promise.all([
-    page.waitForResponse((res) => res.url().endsWith('/api/studies') && res.request().method() === 'POST' && res.ok()),
-    button('Evaluate independent datasets').click()
-  ])
-  await page.getByText(/Previous completed validation jobs/).waitFor({ timeout: 90000 })
+  await runStudy('reliability', 'Train and freeze detectors')
+  await page.getByText(/Development selection:/).waitFor()
+  await runStudy('validation', 'Evaluate independent datasets')
+  await page.getByText(/Previous completed validation jobs/).waitFor()
   await page.getByLabel('Inspect dataset').selectOption('2')
   await page.getByRole('heading', { name: 'Confusion matrix' }).waitFor()
   await checkLayout('Independent detector validation')

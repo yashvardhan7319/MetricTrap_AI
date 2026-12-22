@@ -47,6 +47,10 @@ export function download(name: string, body: string, mime: string) {
   link.style.display = 'none'
   document.body.appendChild(link)
   link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1500)
+  // WebKit can consume a blob URL asynchronously after a download click.
+  // Retain the connected link and its URL until the browser has begun reading it.
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href)
+    link.remove()
+  }, 5000)
 }

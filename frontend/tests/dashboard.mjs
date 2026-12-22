@@ -168,6 +168,13 @@ try {
   console.log(
     'Passed 14 pages at four widths, control contrast, CSV, negative bonus, saved experiment, replay, seven studies, frozen validation, checkpoint replay, study persistence and nine report downloads.'
   )
+} catch (error) {
+  // Surface the failure as a CI annotation so it is readable without opening raw logs.
+  if (process.env.GITHUB_ACTIONS) {
+    const text = String(error?.stack || error).slice(0, 4000) + (errors.length ? '\nCollected: ' + JSON.stringify(errors) : '')
+    console.log('::error title=Browser suite (' + engine.name() + ')::' + text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'))
+  }
+  throw error
 } finally {
   await browser.close()
 }

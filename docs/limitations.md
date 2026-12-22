@@ -1,5 +1,7 @@
 # Limits of the evidence
 
+The [independent validation study](independent_validation.md) addresses source and simulator dependence with separate BPI timing libraries, a second event-driven implementation, group-aware model development, frozen inference and calibration. Its lower cross-engine scores quantify the remaining transfer gap. Public timing datasets and simulated labels cannot establish field accuracy. Previously published evaluation data are reserved for reproducible regression checks, with newly isolated datasets required for future confirmation.
+
 - Historical UCI 498 records supply weekday arrival timing. Urgency, service duration, staffing, deadlines, incentives, behavior and interventions are simulated. No estimates describe actual employee performance.
 - Thirteen historical test profiles are reused across runs. More sampled shifts reduce Monte Carlo noise while the number of distinct historical dates stays fixed. Repeated inspection can influence later choices. The tournament adds a fixed synthetic two-wave stress case. Its results are a separate scenario check, with no external validation.
 - A custom CSV supplies one timing distribution to all splits. Training and testing draw independent shifts from that same distribution. Activity is mapped onto the chosen shift and the final portion is left for clearing work.

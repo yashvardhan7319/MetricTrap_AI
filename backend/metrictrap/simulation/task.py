@@ -25,3 +25,6 @@ class Shift:
     deadline_slots: int = DUE
     environment: Environment = Environment()
     stream: int = 0
+    source: str = ""
+    source_date: str = ""
+    base_shift_id: str = ""

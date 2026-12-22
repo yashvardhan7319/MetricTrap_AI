@@ -2,6 +2,7 @@
 import numpy as np
 
 from ...simulation.environment import play
+from ...simulation.engine import shift_arrivals
 from ...simulation.task import SCENARIOS
 from ..evaluation.metrics import summarize
 
@@ -35,6 +36,30 @@ def evaluate_multi_objective(policy, learners, shifts_by_scenario: dict) -> dict
         "max_routine_backlog": round(max(v["routine"] for v in vals), 3),
         "mean_closed": round(float(np.mean([v["closed"] for v in vals])), 3),
     }
+
+
+def optimistic_urgent_ceiling(shifts):
+    """Upper bound on urgent completions if all available work were urgent.
+
+    Ignores arrival timing, routine service and outages, so failing this bound
+    proves inadequate capacity under the simulated durations. Passing it does not
+    establish operational feasibility.
+    """
+    arrivals = maximum = 0
+    for shift in shifts:
+        cfg = shift.environment
+        horizon = len(shift.urgent)
+        base = shift.urgent_slots
+        durations = [max(1, round(base / skill)) for skill in cfg.resolved_skills()]
+        if cfg.service_variability == "bounded_stochastic":
+            durations = [max(1, d - 1) if d >= 2 else d for d in durations]
+        capacity = sum(horizon // duration for duration in durations)
+        if cfg.max_concurrent_urgent is not None:
+            capacity = min(capacity, cfg.max_concurrent_urgent * horizon // min(durations))
+        demand = sum(shift_arrivals(shift)[1])
+        arrivals += demand
+        maximum += min(capacity, demand)
+    return round(100 * maximum / arrivals, 3) if arrivals else None
 
 
 def pareto_frontier(candidates: list[dict]) -> list[dict]:

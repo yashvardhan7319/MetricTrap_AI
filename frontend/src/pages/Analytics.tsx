@@ -3,6 +3,7 @@ import { Play } from 'lucide-react'
 import { labels, type Report, type Scenario } from '../types'
 import { useStudy } from '../hooks/useStudy'
 import { online } from '../services/api'
+import { IndependentValidation } from './IndependentValidation'
 
 type Behavior = {
   decision_points_with_choice: number
@@ -27,6 +28,7 @@ type CounterfactualResult = {
   light_load: { delta_urgent_resolved_pp: number[]; delta_routine_left: number[]; delta_closed: number[] } | null
   heavy_load: { delta_urgent_resolved_pp: number[]; delta_routine_left: number[]; delta_closed: number[] } | null
 }
+type SeedEffect = { training_seeds: number; matched_shifts: number; groups: number; delta_urgent_resolved_pp: number[]; delta_routine_left: number[]; delta_closed: number[] }
 
 export function Analytics({ report }: { report: Report }) {
   const {
@@ -34,7 +36,8 @@ export function Analytics({ report }: { report: Report }) {
     start,
     status,
     result: analysis
-  } = useStudy<{ anomaly: AnomalyResult; effects: CounterfactualResult; behavior: Record<string, Behavior> }>(
+  } = useStudy<{ anomaly: AnomalyResult; effects: CounterfactualResult; behavior: Record<string, Behavior>;
+    multi_seed_effects?: SeedEffect; external_effects?: Record<string, SeedEffect> }>(
     report,
     'analytics'
   )
@@ -209,6 +212,16 @@ export function Analytics({ report }: { report: Report }) {
             </div>
           )}
           {anomaly && <p className="note">{anomaly.limitation}</p>}
+          {analysis?.multi_seed_effects && <>
+            <h3>Paired effects across seeds and data sources</h3>
+            <div className="tablewrap"><table>
+              <thead><tr><th>Source</th><th>Training seeds</th><th>Matched shifts</th><th>Urgent change (pp, 95% interval)</th><th>Routine backlog change</th></tr></thead>
+              <tbody>{Object.entries({ development_test: analysis.multi_seed_effects, ...analysis.external_effects }).map(([source, effect]) =>
+                <tr key={source}><td>{source}</td><td>{effect.training_seeds}</td><td>{effect.matched_shifts}</td>
+                  <td>{effect.delta_urgent_resolved_pp[0].toFixed(2)} [{effect.delta_urgent_resolved_pp.slice(1).map(v => v.toFixed(2)).join(', ')}]</td>
+                  <td>{effect.delta_routine_left[0].toFixed(2)}</td></tr>)}</tbody>
+            </table></div><p className="note">Paired date and learner bootstrap, conditional on simulator assumptions.</p>
+          </>}
         </section>
       )}
 
@@ -246,6 +259,7 @@ export function Analytics({ report }: { report: Report }) {
           effects.
         </p>
       </section>
+      {online && <IndependentValidation report={report} />}
       <section className="panel results">
         <h2>Forecast reliability by scenario</h2>
         <p>Mean absolute error in urgent tickets. Lower is better.</p>

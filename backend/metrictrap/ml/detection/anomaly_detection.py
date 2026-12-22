@@ -9,6 +9,7 @@ from threadpoolctl import threadpool_limits
 from ...config import Environment
 from ...simulation.agent import Policy
 from ...simulation.environment import play
+from ...simulation.engine import shift_arrivals
 from ...simulation.workload import make_shifts, partitions
 from ..reinforcement_learning.q_learning import train
 
@@ -50,10 +51,11 @@ def _trace_features(shift, totals, events):
     concurrent = [
         e for e in events if e.action == "routine" and e.urgent_queue and not e.resource_blocked
     ]
-    first = next((i for i, count in enumerate(shift.urgent) if count), 0)
+    _, actual_urgent = shift_arrivals(shift)
+    first = next((i for i, count in enumerate(actual_urgent) if count), 0)
     return [
         *_shift_feature(totals),
-        sum(shift.urgent),
+        sum(actual_urgent),
         max(waiting, default=0),
         sum(waiting) / max(1, len(waiting)),
         len(concurrent),
@@ -112,39 +114,16 @@ def evaluate_anomaly_detectors(
     tickets: int = 66,
     urgent_pct: int = 15,
     environment: Environment = Environment(),
+    checkpoints: dict | None = None,
 ) -> dict:
     """Compare supervised classifiers with the original rule and Isolation Forest on labeled simulated burst shifts.
 
     A positive trace contains a routine choice while late urgent work is feasible.
     """
-    train_days, val_days, test_days = partitions()
-    tr_batch = make_shifts(train_days, Random(seed), train_shifts, tickets, urgent_pct, environment)[
-        "typical"
-    ]
-    val_burst = make_shifts(val_days, Random(seed + 8000000), eval_shifts, tickets, urgent_pct, environment)[
-        "burst"
-    ]
-    test = make_shifts(
-        test_days, Random(seed + 9000000), eval_shifts, tickets, urgent_pct, environment
-    )
-
-    p_priority = Policy("priority", "Urgent first")
-    p_always = Policy("always", "Urgency bonus", 4, 4)
-    p_volume = Policy("volume", "Closure count", 0, 0)
-    p_deadline = Policy("deadline", "Deadline bonus", 4, 0)
-
-    q_always = train(p_always, tr_batch, seed + 1001)
-    q_volume = train(p_volume, tr_batch, seed + 1002)
-    q_deadline = train(p_deadline, tr_batch, seed + 1003)
-
-    roster = ((p_priority, None), (p_always, q_always), (p_volume, q_volume), (p_deadline, q_deadline))
-    detector_batches = make_shifts(
-        train_days, Random(seed + 7000000), train_shifts, tickets, urgent_pct, environment
-    )
-    training = _samples([shift for shifts in detector_batches.values() for shift in shifts], roster)
-    validation = _samples(val_burst, roster)
+    training, validation, test, roster = detector_samples(seed, train_shifts, eval_shifts, tickets, urgent_pct, environment)
+    val_burst_count = eval_shifts
     # Preserve both historical baselines on the same reference policies and five totals.
-    x_normal = validation[0][: 2 * len(val_burst), :5]
+    x_normal = validation[0][: 2 * val_burst_count, :5]
     iso = IsolationForest(n_estimators=100, contamination=0.05, random_state=seed)
     iso.fit(x_normal)
     val_resolved_threshold = float(np.percentile(x_normal[:, 1], 5))
@@ -155,6 +134,14 @@ def evaluate_anomaly_detectors(
         supervised = None
         if selected is not None:
             name, model, cutoff, metrics = selected
+            if checkpoints is not None:
+                from .detector_model import freeze_detector
+                checkpoints["detector"] = freeze_detector(
+                    name, model, cutoff, seed, training[0],
+                    configuration={"train_shifts": train_shifts, "eval_shifts": eval_shifts,
+                                   "tickets": tickets, "urgent_pct": urgent_pct,
+                                   "environment": environment.model_dump()},
+                )
             predictions = model.predict_proba(x_arr)[:, 1] >= cutoff
             supervised = {
                 "model": name,
@@ -186,3 +173,35 @@ def evaluate_anomaly_detectors(
             "Metrics describe simulated decisions only."
         ),
     }
+
+
+def detector_samples(seed, train_shifts, eval_shifts, tickets, urgent_pct, environment,
+                     *, include_test=True):
+    """Reconstruct the legacy training and validation sets without consulting test labels."""
+    train_days, val_days, test_days = partitions()
+    tr_batch = make_shifts(train_days, Random(seed), train_shifts, tickets, urgent_pct, environment)[
+        "typical"
+    ]
+    val_burst = make_shifts(val_days, Random(seed + 8000000), eval_shifts, tickets, urgent_pct, environment)[
+        "burst"
+    ]
+    test = make_shifts(
+        test_days, Random(seed + 9000000), eval_shifts, tickets, urgent_pct, environment
+    ) if include_test else {}
+
+    p_priority = Policy("priority", "Urgent first")
+    p_always = Policy("always", "Urgency bonus", 4, 4)
+    p_volume = Policy("volume", "Closure count", 0, 0)
+    p_deadline = Policy("deadline", "Deadline bonus", 4, 0)
+
+    q_always = train(p_always, tr_batch, seed + 1001)
+    q_volume = train(p_volume, tr_batch, seed + 1002)
+    q_deadline = train(p_deadline, tr_batch, seed + 1003)
+
+    roster = ((p_priority, None), (p_always, q_always), (p_volume, q_volume), (p_deadline, q_deadline))
+    detector_batches = make_shifts(
+        train_days, Random(seed + 7000000), train_shifts, tickets, urgent_pct, environment
+    )
+    training = _samples([shift for shifts in detector_batches.values() for shift in shifts], roster)
+    validation = _samples(val_burst, roster)
+    return training, validation, test, roster

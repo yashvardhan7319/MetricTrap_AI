@@ -101,12 +101,23 @@ def study_lines(report):
                     f"{row['name']} {row['scenarios']['stress']['resolved']:.1f}%"
                     for row in data["standings"]
                 )
+            for source in data.get("external_sources", {}):
+                yield f"External incident timing ({source}), urgent resolution: " + ", ".join(
+                    f"{row['name']} {row['scenarios'][source]['resolved']:.1f}%" for row in data["standings"]
+                )
         elif name.startswith("forecast"):
             values = [
                 f"{m['name']} {m['id_1step']['urgent_mae']:.3f}/{m['ood_1step']['urgent_mae']:.3f}"
                 for m in data["models"]
             ]
             yield prefix + " · Urgent backlog MAE in tickets, standard/late surge. " + ", ".join(values)
+            for source in data.get("external_sources", {}):
+                yield f"External timing ({source}), urgent backlog 1/2/3-hour MAE: " + ", ".join(
+                    f"{m['name']} {m['external'][source]['urgent_mae']:.3f}/"
+                    f"{m['external'][source]['two_hour_urgent_mae']:.3f}/"
+                    f"{m['external'][source]['three_hour_urgent_mae']:.3f}"
+                    for m in data["models"]
+                )
         elif name == "analytics":
             effects = data["effects"]["overall"]["delta_urgent_resolved_pp"]
             anomaly = data["anomaly"]
@@ -124,6 +135,31 @@ def study_lines(report):
                 f"Late-work skip detection F1 was {anomaly['rule_baseline']['f1']} for the rule and "
                 f"{anomaly['isolation_forest']['f1']} for Isolation Forest."
             )
+            for source, effect in {"internal": data.get("multi_seed_effects"), **data.get("external_effects", {})}.items():
+                if effect is not None:
+                    value, lower, upper = effect["delta_urgent_resolved_pp"]
+                    yield (f"Matched simulated effects ({source}, {effect['training_seeds']} learner seeds): "
+                           f"urgent completion {value:+.2f} pp, bootstrap interval {lower:+.2f} to {upper:+.2f}.")
+        elif name == "reliability":
+            selected = data["selected"]
+            yield (f"Detector development ({meta['run_id'][:8]}). Selected {selected['name']} "
+                   f"with {selected['variant']} features, selection balanced accuracy "
+                   f"{selected['balanced_accuracy']:.1%}. {data['samples']['train']} training, "
+                   f"{data['samples']['selection']} selection and {data['samples']['calibration']} calibration observations.")
+        elif name == "validation":
+            yield f"Frozen detector evaluation ({meta['run_id'][:8]}). {data['limitation']}"
+            for row in data["evaluations"]:
+                for role, metrics in row["models"].items():
+                    ci = metrics["accuracy_ci95"]
+                    interval = f", grouped 95% interval {ci[0]:.1%}–{ci[1]:.1%}" if ci else ""
+                    yield (f"{row['dataset']['source']} / {row['engine']} / {role}: "
+                           f"{metrics['samples']} observations, {metrics['groups']} groups, "
+                           f"accuracy {metrics['accuracy']:.2%}{interval}, F1 {metrics['f1']:.3f}, "
+                           f"recall {metrics['recall']:.2%}, coverage {metrics['coverage']:.1%}.")
+                if row.get("early_warning"):
+                    warning = row["early_warning"]
+                    yield (f"{row['dataset']['source']} / {row['engine']} half-shift future-event warning: "
+                           f"accuracy {warning['accuracy']:.2%}, recall {warning['recall']:.2%}.")
         elif name == "optimizer":
             verified = sum(row["feasible_on_test"] for row in data["held_out_pareto"])
             yield (
@@ -131,9 +167,20 @@ def study_lines(report):
                 + f" · {data['feasible_count']} of {data['candidates_evaluated']} candidates passed validation. "
                 f"{verified} of {len(data['held_out_pareto'])} Pareto candidates passed on test shifts."
             )
+            if data.get("external_sources"):
+                robust = sum(row.get("robust_feasible", False) for row in data["held_out_pareto"])
+                yield f"External arrival timing and independent stress included in verification. {robust} candidates feasible for every trained seed."
         elif name == "challenger":
             yield (
                 prefix
                 + " · Excess open urgent tickets per shift. "
                 + ", ".join(f"{m['name']} {m['held_out_gap']:.2f}" for m in data["methods"])
             )
+            for method in data["methods"]:
+                if method.get("repeated_search"):
+                    repeated = method["repeated_search"]
+                    yield (f"{method['name']} repeated {len(repeated['seeds'])} times; mean held-out gap "
+                           f"{repeated['mean_held_out_gap']:.3f}, range {repeated['range'][0]:.3f}–{repeated['range'][1]:.3f}.")
+                if method.get("external_gaps"):
+                    yield f"{method['name']} external stress gaps: " + ", ".join(
+                        f"{source} {gap:.3f}" for source, gap in method["external_gaps"].items())

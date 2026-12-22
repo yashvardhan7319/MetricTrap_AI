@@ -97,7 +97,7 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
           </select>
           <span>{job.error || job.stage}</span>
           <JobLog key={job.id} job={job} />
-          {saved && (
+          {saved && !['reliability', 'validation'].includes(kind) && (
             <span>
               {saved.manifest.study.eval_shifts} test shifts per condition
               {['tournament', 'optimizer'].includes(kind) &&
@@ -143,7 +143,7 @@ export function useStudy<T>(report: Report, kind: string, policy = 'deadline') {
               Analysis JSON
             </a>
           )}
-          {saved && kind === 'tournament' && (
+          {saved && ['tournament', 'reliability', 'analytics'].includes(kind) && (
             <a className="secondary" download={'models-' + job.id + '.json'} href={'/api/runs/' + job.id + '/models'}>
               Checkpoints
             </a>

@@ -20,6 +20,8 @@ type ChallengerBench = {
     validation_gap: number
     held_out_gap: number
     runtime_seconds: number
+    external_gaps?: Record<string, number>
+    repeated_search?: { seeds: number[]; mean_held_out_gap: number; range: number[] }
   }[]
   note: string
 }
@@ -145,6 +147,15 @@ export function Challenger({ report, compare }: { report: Report; compare: () =>
                   </tbody>
                 </table>
               </div>
+              {bench.methods.some(method => method.repeated_search || method.external_gaps) && <>
+                <h3>Search repeatability and external stress transfer</h3>
+                <div className="tablewrap"><table><thead><tr><th>Method</th><th>Search seeds</th><th>Mean gap</th><th>Gap range</th><th>External gap (first seed)</th></tr></thead>
+                  <tbody>{bench.methods.map(m => <tr key={m.method}><td>{m.name}</td>
+                    <td>{m.repeated_search?.seeds.length ?? 1}</td><td>{(m.repeated_search?.mean_held_out_gap ?? m.held_out_gap).toFixed(3)}</td>
+                    <td>{m.repeated_search?.range.map(x => x.toFixed(3)).join('–') ?? '—'}</td>
+                    <td>{Object.entries(m.external_gaps ?? {}).map(([k, v]) => k + ' ' + v.toFixed(3)).join(' · ') || '—'}</td></tr>)}</tbody>
+                </table></div>
+              </>}
               <p className="note">{bench.note}</p>
             </>
           )}

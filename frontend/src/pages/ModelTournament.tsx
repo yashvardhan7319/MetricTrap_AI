@@ -13,14 +13,15 @@ type Standing = {
   train_seconds: number
   seeds: number
   scenarios: Record<
-    'typical' | 'burst' | 'volume' | 'stress',
-    { resolved: number; timely: number; routine: number; closed: number; resolved_std?: number }
+    string,
+    { resolved: number; timely: number; routine: number; closed: number; resolved_std?: number; urgent_gap_vs_priority_ci95?: number[] }
   >
 }
 
 type TournamentResult = {
   standings: Standing[]
   summary_note: string
+  external_sources?: Record<string, { date_count: number }>
 }
 
 export function ModelTournament({ report, scenario }: { report: Report; scenario: Scenario }) {
@@ -148,6 +149,20 @@ export function ModelTournament({ report, scenario }: { report: Report; scenario
                   </tbody>
                 </table>
               </div>
+              {Object.keys(result.external_sources ?? {}).length > 0 && (
+                <>
+                  <h3>Independent historical timing</h3>
+                  <div className="tablewrap"><table>
+                    <thead><tr><th>Dataset</th><th>Policy</th><th>Urgent resolved</th><th>Routine left</th><th>95% gap vs urgent-first (pp)</th></tr></thead>
+                    <tbody>{Object.keys(result.external_sources ?? {}).flatMap(source => result.standings.map(row => {
+                      const m = row.scenarios[source]
+                      return <tr key={source + row.algorithm}><td>{source}</td><td>{row.name}</td><td>{m.resolved.toFixed(2)}%</td><td>{m.routine.toFixed(2)}</td>
+                        <td>{m.urgent_gap_vs_priority_ci95?.map(v => v.toFixed(2)).join(' to ') ?? '—'}</td></tr>
+                    }))}</tbody>
+                  </table></div>
+                  <p className="note">Frozen policies on matched simulated shifts using external incident arrival timing.</p>
+                </>
+              )}
               {result.standings[0]?.scenarios.stress && (
                 <p className="note">
                   Stress uses a separate two-wave arrival profile, a 30-minute outage for agent A1 and capacity for one

@@ -9,7 +9,8 @@ from ...simulation.workload import make_shifts, partitions
 from ..challenger.stress_testing import apply_challenge
 from ..reinforcement_learning.q_learning import train as train_q
 from .constraints import MIN_URGENT_RESOLVED_PCT, ConstraintSet
-from .objectives import evaluate_multi_objective, pareto_frontier
+from .objectives import evaluate_multi_objective, optimistic_urgent_ceiling, pareto_frontier
+from ..evaluation.generalization import external_shift_sets, stress_holdout
 
 
 def select_late_bonus(trials: list[dict], target_pct: float = MIN_URGENT_RESOLVED_PCT) -> str | None:
@@ -30,6 +31,7 @@ def multi_objective_optimize(
     tickets: int = 66,
     urgent_pct: int = 15,
     environment: Environment = Environment(),
+    cross_source=False,
 ) -> dict:
     """Search candidate (timely, overdue) bonuses on validation data, compute Pareto set, verify on held-out test."""
     t0 = perf_counter()
@@ -45,6 +47,10 @@ def multi_objective_optimize(
     chosen_win = challenge_window or {"start": environment.shift_minutes // 10 * 3 // 4, "width": 3}
     val_sets["challenge"] = apply_challenge(val_sets["typical"], chosen_win, seed + 11000000)
     test_sets["challenge"] = apply_challenge(test_sets["typical"], chosen_win, seed + 12000000)
+    external = external_shift_sets(seed + 14000000, eval_shifts, tickets, urgent_pct, environment) if cross_source else {}
+    if cross_source:
+        test_sets.update({key: item[0] for key, item in external.items()})
+        test_sets["independent_stress"] = stress_holdout(seed + 15000000, eval_shifts, tickets, urgent_pct, environment)
 
     constraints = ConstraintSet(
         min_urgent_resolved_pct=min_urgent_resolved_pct,
@@ -74,6 +80,11 @@ def multi_objective_optimize(
         p, learners = trained_map[item["key"]]
         test_row = evaluate_multi_objective(p, learners, test_sets)
         test_row["feasible_on_test"] = constraints.is_feasible(test_row)
+        if cross_source:
+            test_row["per_seed_feasible"] = [
+                constraints.is_feasible(evaluate_multi_objective(p, [learner], test_sets)) for learner in learners
+            ]
+            test_row["robust_feasible"] = all(test_row["per_seed_feasible"])
         held_out.append(test_row)
 
     return {
@@ -92,6 +103,12 @@ def multi_objective_optimize(
         "held_out_pareto": held_out,
         "feasible_count": sum(c["feasible"] for c in val_candidates),
         "recommended": recommended,
+        "external_sources": {key: item[1] for key, item in external.items()},
+        "capacity_ceiling": {
+            "validation": {key: optimistic_urgent_ceiling(shifts) for key, shifts in val_sets.items()},
+            "test": {key: optimistic_urgent_ceiling(shifts) for key, shifts in test_sets.items()},
+            "note": "Optimistic urgent-only capacity bound ignoring arrival timing, routine work and outages.",
+        },
         "infeasibility_note": (
             None
             if recommended is not None

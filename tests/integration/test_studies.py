@@ -98,9 +98,30 @@ class StudyTests(TestCase):
             self.assertEqual(len(client.get("/api/runs").json()), 1)
             self.assertEqual(len(client.get("/api/studies/" + parent).json()), 5)
             self.assertEqual(len(client.get(base + "/export/json").json()["studies"]), 5)
+            self.assertEqual(client.post("/api/studies", json={
+                "parent": parent, "kind": "validation", "model_run": job,
+            }).status_code, 409)
+            detector_run = submit("/api/studies", dict(
+                parent=parent, kind="reliability", training_shifts=50, eval_shifts=20,
+            ))
+            detector_models = client.get("/api/runs/" + detector_run + "/models").json()
+            self.assertTrue({"legacy_detector", "robust_detector"}.issubset(detector_models))
+            validated_run = submit("/api/studies", dict(
+                parent=parent, kind="validation", model_run=detector_run,
+                external_source="integration_fixture",
+                external_csv="date,slot,count\n2025-01-01,0,41\n2025-01-02,1,51\n",
+            ))
+            validated = client.get("/api/runs/" + validated_run + "/report").json()
+            self.assertEqual(validated["result"]["model_run"], detector_run)
+            self.assertEqual(len(validated["result"]["evaluations"]), 8)
+            self.assertEqual(validated["result"]["model_ids"]["robust_detector"],
+                             detector_models["robust_detector"]["model_id"])
+            self.assertIsNone(validated["manifest"]["study"]["external_csv"])
+            self.assertEqual(len(client.get(base + "/export/json").json()["studies"]), 7)
             for fmt in ("pdf-technical", "docx-executive", "html-technical", "xlsx", "csv"):
                 export = client.get(base + "/export/" + fmt)
                 self.assertEqual(export.status_code, 200, fmt)
                 if fmt == "html-technical":
                     self.assertIn("Additional analyses", export.text)
                     self.assertIn("Custom CSV", export.text)
+                    self.assertIn("Frozen detector evaluation", export.text)

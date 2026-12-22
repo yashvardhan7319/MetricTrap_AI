@@ -5,6 +5,9 @@ import unittest
 from metrictrap.ml.challenger.search import compare_challenger_methods
 from metrictrap.ml.optimization.hyperparameters import tune_q_learning
 from metrictrap.ml.optimization.reward_optimizer import multi_objective_optimize
+from metrictrap.ml.optimization.objectives import optimistic_urgent_ceiling
+from metrictrap.config import Environment
+from metrictrap.simulation.task import Shift
 
 
 class ChallengerOptimizerTests(unittest.TestCase):
@@ -44,3 +47,8 @@ class ChallengerOptimizerTests(unittest.TestCase):
         rows = tune_q_learning(seed=42, training_shifts=80, val_shifts=25)
         self.assertEqual(len(rows), 3)
         self.assertGreaterEqual(rows[0]["val_resolved_pct"], rows[-1]["val_resolved_pct"])
+
+    def test_optimistic_capacity_upper_bound(self):
+        env = Environment(num_agents=2, shift_minutes=240, urgent_minutes=60, max_concurrent_urgent=1)
+        shift = Shift((0,) * 24, (10,) + (0,) * 23, (0,) * 24, 6, 6, env)
+        self.assertEqual(optimistic_urgent_ceiling([shift]), 40.0)

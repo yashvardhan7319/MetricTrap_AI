@@ -114,7 +114,7 @@ Algorithm = Literal["double_dqn", "ppo", "mappo", "q_learning"]
 
 class Study(Contract):
     parent: Annotated[str, StringConstraints(min_length=1, max_length=64)]
-    kind: Literal["tournament", "forecast", "challenger", "optimizer", "analytics"]
+    kind: Literal["tournament", "forecast", "challenger", "optimizer", "analytics", "reliability", "validation"]
     policy_key: PolicyKey = "deadline"
     training_shifts: int = Field(200, ge=50, le=1500)
     eval_shifts: int = Field(60, ge=20, le=240)
@@ -127,6 +127,11 @@ class Study(Contract):
     max_routine_backlog: float = Field(3, ge=0, le=500)
     min_timely_pct: float = Field(50, ge=0, le=100)
     extra_pairs: list[list[Annotated[int, Field(ge=-8, le=8)]]] = Field(default=[], max_length=20)
+    model_run: str | None = Field(default=None, max_length=64)
+    external_source: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    external_csv: str | None = Field(default=None, max_length=2000000)
+    labelled_csv: str | None = Field(default=None, max_length=2000000)
+    label_provenance: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
     def valid_options(self):
@@ -134,6 +139,17 @@ class Study(Contract):
             raise ValueError("Enter pairs of on-time and late points")
         if len(set(self.algorithms)) != len(self.algorithms):
             raise ValueError("Choose each algorithm once")
+        if self.kind == "validation":
+            if not self.model_run:
+                raise ValueError("Independent validation requires a saved detector run")
+            if self.external_csv and self.labelled_csv:
+                raise ValueError("Choose one external dataset type per validation run")
+            if (self.external_csv or self.labelled_csv) and not self.external_source:
+                raise ValueError("External data requires a source identifier")
+            if self.labelled_csv and not self.label_provenance:
+                raise ValueError("Labelled evaluation data requires label provenance")
+        elif any((self.model_run, self.external_csv, self.labelled_csv, self.external_source, self.label_provenance)):
+            raise ValueError("External evaluation options belong to independent validation")
         return self
 
     @property

@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from functools import lru_cache
+import hashlib
 import json
 from random import Random
 
@@ -29,7 +30,8 @@ def make_shifts(profiles_pool, rng, count, tickets, urgent_pct, environment=Envi
     timing = (environment.urgent_minutes // 10, environment.deadline_minutes // 10)
     length = environment.shift_minutes // 10
     for index in range(count):
-        weights = rng.choice(profiles_pool)["counts"]
+        profile = rng.choice(profiles_pool)
+        weights = profile["counts"]
         weights = environment.arrival_counts or weights
         total = max(10, round(tickets * rng.uniform(0.85, 1.15)))
         surge = round(total * 1.2)
@@ -38,19 +40,23 @@ def make_shifts(profiles_pool, rng, count, tickets, urgent_pct, environment=Envi
         routine, urgent = [0] * length, [0] * length
         first = tuple(rng.randrange(2) for _ in range(length))
         stream = int("".join(map(str, first)), 2)
+        source = "custom" if environment.arrival_counts else profile.get("source", "uci498")
+        date = "" if environment.arrival_counts else profile.get("date", "")
+        group = hashlib.sha256(json.dumps([source, date, weights, stream, index]).encode()).hexdigest()
         for i, slot in enumerate(slots, start=1):
             target = urgent if rng.randrange(100) < urgent_pct else routine
             target[slot] += 1
             if i == total:
-                base = Shift(tuple(routine), tuple(urgent), first, *timing, environment, stream)
+                base = Shift(tuple(routine), tuple(urgent), first, *timing, environment, stream, source, date, group)
                 result["typical"].append(base)
                 cluster = [0] * length
                 for _ in range(sum(urgent)):
                     cluster[rng.randrange(18, 24)] += 1
                 result["burst"].append(
-                    Shift(base.routine, tuple(cluster), first, *timing, environment, stream)
+                    replace(base, urgent=tuple(cluster))
                 )
-        result["volume"].append(Shift(tuple(routine), tuple(urgent), first, *timing, environment, stream))
+        result["volume"].append(Shift(tuple(routine), tuple(urgent), first, *timing, environment, stream,
+                                      source, date, group))
     return result
 
 

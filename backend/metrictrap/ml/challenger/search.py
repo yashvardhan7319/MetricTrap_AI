@@ -3,6 +3,7 @@
 from random import Random
 from itertools import product
 from time import perf_counter
+import numpy as np
 
 from ...config import Environment
 from ...simulation.agent import Policy
@@ -10,6 +11,7 @@ from ...simulation.environment import play
 from ...simulation.workload import make_shifts, partitions, reschedule
 from ..reinforcement_learning.q_learning import train as train_q
 from .scenarios import HALVING_ROUNDS, StressScenario, apply_stress_scenario, candidate_windows
+from ..evaluation.generalization import external_shift_sets
 
 
 def find_rush(policy, learners, validation, seed: int):
@@ -63,8 +65,31 @@ def compare_challenger_methods(
     tickets: int = 66,
     urgent_pct: int = 15,
     environment: Environment = Environment(),
+    search_runs: int = 1,
+    cross_source: bool = False,
 ) -> dict:
     """Compare Finite Grid, Random Search, and Adaptive Evolutionary Search under matched validation budgets."""
+    if not 1 <= search_runs <= 5:
+        raise ValueError("Search repetitions must be between one and five")
+    if search_runs > 1:
+        repeats = [
+            compare_challenger_methods(seed=seed + index * 1000003, budget_evaluations=budget_evaluations,
+                                       eval_shifts=eval_shifts, tickets=tickets, urgent_pct=urgent_pct,
+                                       environment=environment, cross_source=cross_source)
+            for index in range(search_runs)
+        ]
+        primary = repeats[0]
+        for index, method in enumerate(primary["methods"]):
+            trials = [item["methods"][index] for item in repeats]
+            gaps = np.asarray([t["held_out_gap"] for t in trials])
+            method["repeated_search"] = {
+                "seeds": [r["seed"] for r in repeats], "mean_held_out_gap": round(float(gaps.mean()), 4),
+                "range": [round(float(gaps.min()), 4), round(float(gaps.max()), 4)],
+                "trials": [{"selected": t["best_scenario"], "held_out_gap": t["held_out_gap"],
+                            "external_gaps": t.get("external_gaps", {})} for t in trials],
+            }
+        primary["search_runs"] = search_runs
+        return primary
     train_days, val_days, test_days = partitions()
     tr = make_shifts(train_days, Random(seed), 200, tickets, urgent_pct, environment)["typical"]
     test_pool = make_shifts(test_days, Random(seed + 9000000), eval_shifts, tickets, urgent_pct, environment)[
@@ -73,6 +98,7 @@ def compare_challenger_methods(
 
     deadline = Policy("deadline", "Deadline bonus", 4, 0)
     learner = train_q(deadline, tr, seed + 10000000)
+    external = external_shift_sets(seed + 14000000, eval_shifts, tickets, urgent_pct, environment) if cross_source else {}
 
     if not 36 <= budget_evaluations <= 600:
         raise ValueError("Search budget must be between 36 and 600")
@@ -144,9 +170,16 @@ def compare_challenger_methods(
                 runtime_seconds=round(perf_counter() - start_time, 3),
             )
         )
+        if cross_source:
+            results[-1]["external_gaps"] = {
+                source: round(_score_scenario(deadline, learner, shifts, best, seed + 12000000), 4)
+                for source, (shifts, _) in external.items()
+            }
     return dict(
         seed=seed,
         eval_shifts=eval_shifts,
         methods=results,
+        search_runs=1,
+        external_sources={key: item[1] for key, item in external.items()},
         note="Each method uses the same number of paired validation shifts. Held-out gap is excess urgent backlog per shift.",
     )

@@ -15,7 +15,7 @@ dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.package-data]
 metrictrap = ["reporting/templates/*.html"]
-"data.profiles" = ["arrivals.json"]
+"data.profiles" = ["*.json"]
 "artifacts.experiments.reference" = ["report.json"]
 "frontend.dist" = ["*.css", "*.js", "*.html", "*.png", "*.ico"]
 "frontend.dist.assets" = ["*"]

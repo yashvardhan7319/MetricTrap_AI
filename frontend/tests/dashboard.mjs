@@ -124,6 +124,14 @@ try {
     if (name === 'Analytics') await page.getByText(/· high volume/).first().waitFor()
     await checkLayout(name + ' results')
   }
+  await visit('Analytics')
+  await button('Train and freeze detectors').click()
+  await page.getByText(/Development selection:/).waitFor({ timeout: 90000 })
+  await button('Evaluate independent datasets').click()
+  await page.getByText(/Previous completed validation jobs/).waitFor({ timeout: 90000 })
+  await page.getByLabel('Inspect dataset').selectOption('2')
+  await page.getByRole('heading', { name: 'Confusion matrix' }).waitFor()
+  await checkLayout('Independent detector validation')
   await visit('Simulation')
   await page.getByLabel('Replay policy').selectOption('custom')
   await study.waitFor()
@@ -142,7 +150,8 @@ try {
     assert.ok(data.length > 500, download.suggestedFilename())
     if (extension === 'json') {
       const report = JSON.parse(data.toString())
-      assert.equal(Object.keys(report.studies).length, 5)
+      assert.equal(Object.keys(report.studies).length, 7)
+      assert.ok(report.studies.validation.result.evaluations.some(row => row.dataset.source === 'bpi2014'))
       assert.equal(report.settings.overdue, -2)
       assert.equal(report.manifest.configuration.environment.num_agents, 3)
       assert.equal(report.manifest.configuration.environment.arrival_counts.length, 42)
@@ -157,7 +166,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Passed 14 pages at four widths, control contrast, CSV, negative bonus, saved experiment, replay, all five studies, checkpoint replay, study persistence and nine report downloads.'
+    'Passed 14 pages at four widths, control contrast, CSV, negative bonus, saved experiment, replay, seven studies, frozen validation, checkpoint replay, study persistence and nine report downloads.'
   )
 } finally {
   await browser.close()

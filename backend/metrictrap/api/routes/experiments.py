@@ -44,6 +44,11 @@ def submit_study(study: Study):
     store = get_store()
     try:
         source_report(store, study.parent)
+        if study.kind == "validation":
+            model = store.get(study.model_run)
+            if (model["status"] != "completed" or model["configuration"].get("kind") != "reliability"
+                    or model["configuration"].get("parent") != study.parent):
+                raise ValueError("Select a completed detector training study for this experiment")
     except KeyError as exc:
         raise HTTPException(404, "Unknown experiment") from exc
     except ValueError as exc:

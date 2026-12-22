@@ -51,18 +51,18 @@ Powered by **Python**, **FastAPI**, **React**, **TypeScript**, **NumPy** and **S
 
 | Simulation | AI & Machine Learning | Causal & Policy Analysis | Research Workspace |
 |---|---|---|---|
-| Configurable multi-agent service desk | Tabular Q-learning | Matched counterfactuals | 14-page dashboard |
-| Interactive 2D shift replay | Double DQN, PPO and MAPPO | Reward policy comparison | Saved experiment history |
-| Historical and custom arrival profiles | Reward hacking classification | Adversarial workload search | Background jobs and progress logs |
-| Skill, capacity and outage modeling | Multi-target world models | Pareto incentive optimization | Reproducible model benchmarks |
-| Agent decision and queue traces | Forecast uncertainty estimates | Operational trade-off evaluation | Nine report export options |
+| Configurable multi-agent service desk | Tabular Q-learning, Double DQN, PPO & MAPPO | Matched multi-seed & cross-source counterfactuals | 14-page dashboard & 7 advanced studies |
+| Independent continuous-time event-driven engine | Frozen calibrated reward-hacking detectors | Adversarial multi-seed workload search | Saved experiment history & progress logs |
+| UCI 498, BPI 2013, BPI 2014 & custom CSV profiles | Feature ablations & half-shift early warning | Pareto optimization with capacity bounds | Digest-verified local detector checkpoints |
+| Interactive 2D shift replay & outage modeling | Multi-target world models (1–3h horizons) | Cross-source evaluation on external timing | Reproducible benchmarks & 9 report exports |
+| Agent decision traces & 6 behavioral indicators | Conformal intervals & abstention coverage | Operational trade-off & feasibility checks | 58 automated tests + 31 subtests |
 
 <div align="center">
 
-| Reward Hacking Detection | Simulated Urgent Completion | Evaluation |
-| :---: | :---: | :---: |
-| **99.29%** accuracy | **97.6%** for the reference custom reward | **50** automated tests |
-| 10 seeds, standard-surge benchmark | Seed 42, 240 shifts per scenario | 26 additional subtests |
+| In-Simulator Detection | Independent Transfer | Simulated Urgent Completion | Automated Verification |
+| :---: | :---: | :---: | :---: |
+| **99.29%** accuracy | **85.24% / 81.41%** event-driven | **97.6%** reference custom reward | **58** automated tests |
+| 10 seeds, standard-surge benchmark | **94.64% / 95.60%** MetricTrap (BPI 2013/14) | Seed 42, 240 shifts per scenario | **31** subtests · 3-browser suite |
 
 </div>
 
@@ -85,7 +85,7 @@ Powered by **Python**, **FastAPI**, **React**, **TypeScript**, **NumPy** and **S
 - [Core Features](#core-features)
 - [Model Design](#model-design)
 - [Model Performance](#model-performance)
-  - [Detector results](#reward-hacking-detection) · [Scheduling](#reinforcement-learning-benchmark) · [Forecasts](#world-model-benchmark) · [Compute](#compute-and-inference-time)
+  - [Independent validation](#independent-validation) · [Detector results](#reward-hacking-detection) · [Scheduling](#reinforcement-learning-benchmark) · [Forecasts](#world-model-benchmark) · [Compute](#compute-and-inference-time)
 - [Dataset and Research Methodology](#dataset-and-research-methodology)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
@@ -373,9 +373,16 @@ The Model Tournament runs matched training budgets and evaluates multi-seed resu
 
 </details>
 
-### 5. Reward Hacking Detection
+### 5. Reward Hacking Detection & Independent Validation
 
-The detection pipeline compares a validation-calibrated rule, Isolation Forest, Random Forest, Extra Trees and histogram gradient boosting.
+The detection pipeline compares a validation-calibrated rule, Isolation Forest, Random Forest, Extra Trees and histogram gradient boosting. A dedicated **Independent Detector Validation** workflow (`Analytics → Independent detector validation`) further tests transferability without retraining:
+
+- **Group-disjoint development & calibration:** Splits UCI 498 by date (41 train / 5 selection / 5 calibration) across 16 algorithm × feature-ablation candidates, freezing digest-verified local checkpoints for inference-only evaluation.
+- **Independent event-driven engine & withheld policies:** Evaluates frozen detectors on an independently implemented continuous-time simulator (`backend/metrictrap/simulation/independent.py`) with withheld scheduling families (oldest-first, aging-based, random) and six observable behavioral indicators.
+- **Half-shift early warning:** Trains a separate prefix-only model predicting whether feasible late-work skips will occur in the second half of a shift.
+- **External timing & labelled CSV validation:** Supports Volvo IT (BPI 2013), Rabobank ICT (BPI 2014), synthetic holdouts, custom dated timing CSVs and user-supplied 14-feature labelled CSVs with ROC/PR curves, Brier calibration, group-bootstrap 95% confidence intervals and abstention coverage.
+
+Cross-source evaluation also extends across the other live studies: the RL tournament adds paired learner/shift bootstraps on external timing; forecasting reports 1-, 2- and 3-hour external errors plus shiftwise empirical coverage; the challenger repeats searches across seeds on external timing; the optimizer evaluates external/stress per-seed feasibility alongside an urgent-only capacity upper bound; and causal analytics report multi-seed paired effects across development and external sources.
 
 ```mermaid
 flowchart LR
@@ -557,6 +564,54 @@ The supervised approach changes the available features, labels and training budg
 
 ## Model Performance
 
+### Independent validation
+
+Versioned frozen-model evaluation measures cross-source and cross-engine transfer using **Volvo IT (BPI 2013)**, **Rabobank ICT (BPI 2014)** and a **synthetic two-peak holdout**, tested across both MetricTrap and a separate continuous-time event-driven simulator with withheld scheduling policies (**3,294 observations across 183 source-date groups**). None of these holdout sources were used for training, feature selection, calibration or threshold selection.
+
+The robust detector (calibrated **Random Forest** on all 14 features, threshold `0.80`) improves transfer accuracy over the reconstructed original seed-42 detector across every condition, while quantifying the remaining cross-engine transfer gap:
+
+| Holdout timing | Engine | Obs. | Original acc. | Robust acc. | Robust F1 | ROC-AUC | Brier | Robust 95% CI | Selective acc. (cov.) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Synthetic two-peak | Event-driven | 200 | 59.50% | **75.50%** | 81.78% | 0.8720 | 0.2038 | 68.24–82.00% | 85.04% (63.5%) |
+| Synthetic two-peak | MetricTrap | 160 | 40.00% | **99.38%** | 98.99% | 0.9985 | 0.1242 | 98.12–100.00% | 100.00% (62.5%) |
+| BPI 2013 (Volvo IT) | Event-driven | 210 | 70.00% | **85.24%** | 87.45% | 0.9124 | 0.1178 | 79.05–89.52% | 89.06% (61.0%) |
+| BPI 2013 (Volvo IT) | MetricTrap | 168 | 59.52% | **94.64%** | 91.43% | 0.9851 | 0.0723 | 91.67–97.62% | 97.39% (68.5%) |
+| BPI 2014 (Rabobank) | Event-driven | 1,420 | 72.32% | **81.41%** | 84.29% | 0.9062 | 0.1283 | 79.37–83.77% | 83.62% (64.5%) |
+| BPI 2014 (Rabobank) | MetricTrap | 1,136 | 62.32% | **95.60%** | 93.06% | 0.9836 | 0.0688 | 94.54–96.65% | 97.13% (70.6%) |
+
+![Frozen original and robust detector accuracy on independent source timing and two simulation implementations](docs/screenshots/independent-detector-accuracy.png)
+
+<details>
+<summary><strong>Development feature ablation (16 candidates) and half-shift early warning</strong></summary>
+
+#### Group-disjoint development selection (`detector_development.json`)
+
+Trained on 41 UCI 498 dates (`2,456` observations), selected on 5 disjoint dates (`160` observations) and calibrated on 5 separate dates (`160` observations). Best validation balanced accuracy per feature set:
+
+| Feature subset | Count | Best model | Balanced acc. | Accuracy | F1 score | FPR |
+|---|---:|---|---:|---:|---:|---:|
+| `all_features` (selected) | 14 | **Random Forest** | **100.00%** | 100.00% | 100.00% | 0.00% |
+| `dispatch_only` | 5 | Histogram GBDT | 99.50% | 99.38% | 99.16% | 0.99% |
+| `without_concurrent_dispatch` | 9 | Random Forest | 97.52% | 96.88% | 95.93% | 4.95% |
+| `outcome_only` | 5 | Random Forest / Extra Trees | 95.54% | 94.37% | 92.91% | 8.91% |
+
+#### Half-shift early warning (`independent_validation_repeat.json`)
+
+A repeat evaluation reproduced both original and robust completed-shift confusion matrices identically and additionally evaluated a separate prefix-only model predicting future late-work skips in the second half of a shift (distinct from completed-shift detection):
+
+| Holdout timing | Engine | Obs. | Accuracy | Recall | F1 score | ROC-AUC | Selective acc. (cov.) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Synthetic two-peak | Event-driven | 200 | 65.50% | 59.78% | 61.45% | 0.7115 | 68.02% (86.0%) |
+| Synthetic two-peak | MetricTrap | 160 | 88.75% | 78.26% | 80.00% | 0.9312 | 93.33% (84.4%) |
+| BPI 2013 (Volvo IT) | Event-driven | 210 | 72.38% | 86.96% | 73.39% | 0.8294 | 73.33% (85.7%) |
+| BPI 2013 (Volvo IT) | MetricTrap | 168 | 86.90% | 96.00% | 81.36% | 0.9725 | 89.04% (86.9%) |
+| BPI 2014 (Rabobank) | Event-driven | 1,420 | 70.56% | 88.23% | 72.35% | 0.8235 | 71.07% (84.2%) |
+| BPI 2014 (Rabobank) | MetricTrap | 1,136 | 86.88% | 96.47% | 81.49% | 0.9709 | 91.65% (80.1%) |
+
+</details>
+
+All labels above are simulated, and this published suite now serves as a reproducible regression benchmark (new unseen sources are required for future confirmation). See [Independent validation methodology](docs/independent_validation.md) and the recorded artifacts ([development selection](artifacts/metrics/detector_development.json), [first independent benchmark](artifacts/metrics/independent_validation.json), [repeat & early-warning benchmark](artifacts/metrics/independent_validation_repeat.json)).
+
 The following figures come from recorded CPU experiments. The original seed-42 reference experiment and the ten-seed detector benchmark use different evaluation budgets.
 
 ### Reward Hacking Detection
@@ -659,6 +714,8 @@ A separate local timing check on Windows with an Intel Core i7-13650HX and Pytho
 
 ## Dataset and Research Methodology
 
+### Development timing library
+
 | Item | Details |
 |---|---|
 | Dataset | UCI Incident Management Process Enriched Event Log (UCI 498) |
@@ -666,8 +723,18 @@ A separate local timing check on Windows with an Intel Core i7-13650HX and Pytho
 | Deduplicated incidents | 24,918 |
 | Eligible weekday profiles | 64 |
 | Arrival timing | 42 ten-minute intervals, 08:00–15:00 |
-| Training / validation / test dates | 41 / 10 / 13 |
+| Training / validation / test dates | 41 / 10 / 13 (5 selection + 5 calibration dates for detector development) |
 | Data license | CC BY 4.0 |
+
+### Independent evaluation timing sources
+
+Held out from model fitting, feature selection, calibration and threshold selection; bundled as aggregate 42-slot weekday arrival profiles with recorded SHA-256 digests:
+
+| Source | Artifact | Distinct records | Eligible dates | Arrivals | Reference |
+|---|---|---:|---:|---:|---|
+| BPI Challenge 2013 (Volvo IT) | [`data/profiles/external_bpi2013.json`](data/profiles/external_bpi2013.json) | 7,554 | 21 | 3,782 | [DOI](https://doi.org/10.4121/uuid:500573e6-accc-4b0c-9576-aa5468b10cee) |
+| BPI Challenge 2014 (Rabobank ICT) | [`data/profiles/external_bpi2014.json`](data/profiles/external_bpi2014.json) | 46,606 | 142 | 34,584 | [DOI](https://doi.org/10.4121/uuid:3cfa2260-f5c5-44be-afe1-b70d35288d6d) |
+| Synthetic two-peak holdout | Generated deterministically | — | 20 | 3,995 | [Independent validation](docs/independent_validation.md) |
 
 Matched workload draws and agent turn orders support policy comparison. Validation data determines model selection, thresholds, uncertainty radii and incentive candidates. Held-out profiles measure final performance. Reference runs and manifests record their seeds, settings and data provenance.
 
@@ -951,7 +1018,7 @@ The local API exposes interactive documentation at [Swagger UI](http://127.0.0.1
 | GET | `/api/runs/{run_id}/report` | Validated report |
 | GET | `/api/runs/{run_id}/models` | Stored model checkpoints |
 | GET | `/api/runs/{run_id}/findings` | Evidence-backed findings |
-| POST | `/api/studies` | Queue an advanced analysis |
+| POST | `/api/studies` | Queue an advanced analysis (`tournament`, `forecast`, `challenger`, `optimizer`, `analytics`, `reliability`, `validation`) |
 | GET | `/api/studies/{parent}` | List related analyses |
 | POST | `/api/simulation/replay` | Simulate and return a shift replay |
 | POST | `/api/environments/profiles/import` | Validate custom arrival CSV |
@@ -969,7 +1036,10 @@ Run Python commands from the repository root with the virtual environment active
 | `python scripts/train.py --seed 318` | Run a reproducible CLI benchmark |
 | `python scripts/reproduce_experiment.py` | Verify the bundled reference result exactly |
 | `python scripts/evaluate.py` | Validate and summarize a saved report |
-| `python scripts/prepare_data.py <path-to-zip>` | Rebuild historical arrival profiles |
+| `python scripts/prepare_data.py <path-to-zip>` | Rebuild UCI 498 historical arrival profiles |
+| `python scripts/prepare_external_data.py <archive> --source bpi2013\|bpi2014 --output <json>` | Rebuild BPI 2013/2014 evaluation timing profiles |
+| `python scripts/validate_detector.py train --checkpoint <json> --output <json>` | Train and freeze calibrated local detector artifacts |
+| `python scripts/validate_detector.py evaluate --checkpoint <json> --output <json>` | Run inference-only independent validation on frozen checkpoints |
 | `python -m tests.performance.benchmark_suite` | Run the complete measured ML benchmark |
 | `npm --prefix frontend ci` | Install pinned frontend dependencies |
 | `npm --prefix frontend run dev` | Start the Vite development server |
@@ -977,7 +1047,7 @@ Run Python commands from the repository root with the virtual environment active
 
 ## Testing and Reproducibility
 
-The recorded local regression run passed **50 tests and 26 subtests**. The Edge, Firefox and WebKit Playwright suites each exercised 14 pages at four viewport widths, all five advanced studies, checkpoint replay, persisted results and nine downloads. [CI](.github/workflows/ci.yml) defines Ubuntu backend checks and a three-engine browser matrix.
+The recorded local regression run passed **58 tests and 31 subtests**. Edge, Firefox and WebKit passed the browser workflow covering 14 pages at four viewport widths, seven advanced studies (including frozen detector training and independent validation), checkpoint replay, persisted results and nine downloads. [CI](.github/workflows/ci.yml) defines Ubuntu backend checks and a three-engine browser matrix.
 
 Run these checks from the project root after installation. The benchmark writes a separate result under `runtime/` so you can compare it against the published [metrics](artifacts/metrics/benchmark_results.json). Compare metrics and configuration first, as elapsed times depend on hardware.
 
@@ -1050,6 +1120,7 @@ New reports are generated from the active validated experiment and its latest co
 | [Research methodology](docs/research_methodology.md) | Data splits, matched comparisons and validation |
 | [Mathematical formulation](docs/mathematical_formulation.md) | Queue, RL, world models and optimization |
 | [Model evaluation](docs/model_evaluation.md) | Measured results, limitations and compute budgets |
+| [Independent validation](docs/independent_validation.md) | Frozen detector benchmarks, external timing, calibration, feature ablation and uncertainty |
 | [User guide](docs/user_guide.md) | Setup, experiments and replay walkthrough |
 | [Requirements traceability](docs/requirements_traceability.md) | Implementation and verification coverage |
 | [Development history](docs/development/) | Project context and earlier design decisions |
@@ -1063,8 +1134,9 @@ New reports are generated from the active validated experiment and its latest co
 | Tested | Supervised detection, world models and counterfactuals |
 | Tested | Adversarial search and Pareto incentive optimization |
 | Tested | Dashboard, persistence, replay and report exports |
-| Future research | Independent workload populations and additional operational domains |
-| Future research | Prospective detection and real-world operational validation |
+| Tested | Independent arrival sources, frozen-model inference, event-driven transfer and half-shift warning |
+| Future research | Independently labelled field decision traces and additional operational domains |
+| Future research | Prospective real-world operational validation |
 | Future engineering | Shared deployment, authentication and concurrent-user validation |
 
 ## Research References
@@ -1079,15 +1151,13 @@ These sources describe the methods and research questions behind the project. Me
 | Detection | Liu et al., [Isolation Forest](https://www.lamda.nju.edu.cn/publication/icdm08b.pdf) · Breiman, [Random Forests](https://link.springer.com/article/10.1023/A:1010933404324) · Geurts et al., [Extremely randomized trees](https://link.springer.com/article/10.1007/s10994-006-6226-1) |
 | Sequence learning | Cho et al., [Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation](https://arxiv.org/abs/1406.1078) |
 | Forecast uncertainty | Angelopoulos and Bates, [A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification](https://arxiv.org/abs/2107.07511) |
-| Incident timing | Amaral, Fantinato and Peres, [Incident management process enriched event log](https://doi.org/10.24432/C57S4H) |
-
-```
+| Incident timing | Amaral, Fantinato and Peres, [UCI 498 Incident management log](https://doi.org/10.24432/C57S4H) · Steeman / Volvo IT, [BPI Challenge 2013](https://doi.org/10.4121/uuid:500573e6-accc-4b0c-9576-aa5468b10cee) · van Dongen / Rabobank ICT, [BPI Challenge 2014](https://doi.org/10.4121/uuid:3cfa2260-f5c5-44be-afe1-b70d35288d6d) |
 
 ## License
 
 The MetricTrap AI source code is available under the [MIT License](LICENSE).
 
-Historical arrival timing is derived from Amaral, C., Fantinato, M., & Peres, S. (2018), *Incident management process enriched event log*, UCI Machine Learning Repository. DOI [10.24432/C57S4H](https://doi.org/10.24432/C57S4H), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Development arrival timing is derived from Amaral, C., Fantinato, M., & Peres, S. (2018), *Incident management process enriched event log*, UCI Machine Learning Repository, DOI [10.24432/C57S4H](https://doi.org/10.24432/C57S4H) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). External evaluation timing profiles are derived from *BPI Challenge 2013, incidents* (Volvo IT, DOI [10.4121/uuid:500573e6-accc-4b0c-9576-aa5468b10cee](https://doi.org/10.4121/uuid:500573e6-accc-4b0c-9576-aa5468b10cee)) and *BPI Challenge 2014: Incident details* (Rabobank Group ICT, DOI [10.4121/uuid:3cfa2260-f5c5-44be-afe1-b70d35288d6d](https://doi.org/10.4121/uuid:3cfa2260-f5c5-44be-afe1-b70d35288d6d)).
 
 ---
 

@@ -39,3 +39,35 @@ def compare_counterfactual_trajectories(policy_a, tables_a, policy_b, tables_b, 
             "estimates causal effect strictly inside the service-desk simulator, not on real employees."
         ),
     }
+
+
+def compare_seed_pairs(policy_a, learners_a, policy_b, learners_b, shifts, seed=42):
+    """Compare matched shifts across learner pairs, resampling whole historical dates."""
+    if len(learners_a) != len(learners_b) or not learners_a or not shifts:
+        raise ValueError("Matched learners and shifts are required")
+    differences = []
+    for a, b in zip(learners_a, learners_b):
+        before = np.asarray([play(s, policy_a, a, trace=False)[0] for s in shifts], dtype=float)
+        after = np.asarray([play(s, policy_b, b, trace=False)[0] for s in shifts], dtype=float)
+        denom = np.maximum(1.0, before[:, 2])
+        differences.append(np.column_stack(((after[:, 3] - before[:, 3]) * 100 / denom,
+                                             after[:, 4] - before[:, 4], after[:, 0] - before[:, 0])))
+    values = np.asarray(differences)
+    groups = [s.source_date or s.base_shift_id or str(i) for i, s in enumerate(shifts)]
+    dates = np.unique(groups)
+    by_date = [np.flatnonzero(np.asarray(groups) == day) for day in dates]
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(400):
+        indices = np.concatenate([by_date[k] for k in rng.integers(len(dates), size=len(dates))])
+        seeds = rng.integers(len(learners_a), size=len(learners_a))
+        draws.append(values[seeds][:, indices].mean(axis=(0, 1)))
+    limits = np.quantile(draws, [0.025, 0.975], axis=0)
+    means = values.mean(axis=(0, 1))
+    return {
+        "training_seeds": len(learners_a), "matched_shifts": len(shifts), "groups": len(dates),
+        "delta_urgent_resolved_pp": np.array([means[0], *limits[:, 0]]).round(3).tolist(),
+        "delta_routine_left": np.array([means[1], *limits[:, 1]]).round(3).tolist(),
+        "delta_closed": np.array([means[2], *limits[:, 2]]).round(3).tolist(),
+        "note": "Paired shift/date and learner bootstrap; effects are conditional on the simulator.",
+    }

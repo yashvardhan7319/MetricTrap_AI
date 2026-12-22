@@ -14,6 +14,8 @@ type ParetoItem = {
   mean_closed: number
   feasible?: boolean
   feasible_on_test?: boolean
+  robust_feasible?: boolean
+  per_seed_feasible?: boolean[]
 }
 
 type OptResult = {
@@ -23,6 +25,7 @@ type OptResult = {
   recommended: ParetoItem | null
   infeasibility_note: string | null
   runtime_seconds: number
+  capacity_ceiling?: { validation: Record<string, number | null>; test: Record<string, number | null>; note: string }
 }
 
 export function Optimizer({ report, compare }: { report: Report; compare: (policy: string) => void }) {
@@ -171,6 +174,13 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                 {opt.constraints.max_routine_backlog} · Timely ≥ {opt.constraints.min_timely_pct}%
               </p>
               {opt.infeasibility_note && <p className="error">{opt.infeasibility_note}</p>}
+              {opt.capacity_ceiling && <details><summary>Optimistic capacity feasibility bounds</summary>
+                <p>{opt.capacity_ceiling.note}</p>
+                <div className="tablewrap"><table><thead><tr><th>Test workload</th><th>Upper ceiling</th><th>Requested target achievable by capacity bound</th></tr></thead>
+                  <tbody>{Object.entries(opt.capacity_ceiling.test).map(([key, value]) => <tr key={key}><td>{key}</td>
+                    <td>{value == null ? '—' : value.toFixed(2) + '%'}</td><td>{value == null ? '—' : value < opt.constraints.min_urgent_resolved_pct ? 'Below target' : 'Not ruled out'}</td></tr>)}</tbody>
+                </table></div>
+              </details>}
               <div className="tablewrap">
                 <table>
                   <thead>
@@ -181,6 +191,7 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                       <th>Test Mean Timely</th>
                       <th>Test Max Routine</th>
                       <th>Test Feasible</th>
+                      <th>All seeds feasible</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -199,6 +210,8 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                           <td>{t.mean_timely_pct.toFixed(1)}%</td>
                           <td>{t.max_routine_backlog.toFixed(2)}</td>
                           <td>{t.feasible_on_test ? 'Yes' : 'No'}</td>
+                          <td>{t.robust_feasible == null ? '—' : t.robust_feasible ? 'Yes' : 'No'}
+                            {t.per_seed_feasible && <small>{t.per_seed_feasible.filter(Boolean).length}/{t.per_seed_feasible.length} seeds</small>}</td>
                         </tr>
                       )
                     })}

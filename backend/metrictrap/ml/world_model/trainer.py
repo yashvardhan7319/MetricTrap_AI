@@ -15,6 +15,7 @@ from ..reinforcement_learning.q_learning import train as train_q
 from .gru import GRUWorldModel
 from .uncertainty import calibrate_conformal_radii, evaluate_interval_coverage
 from .histogram_gbdt import GBDTWorldModel
+from ..evaluation.generalization import external_shift_sets
 
 RIDGE_PENALTY = 0.1
 TARGET_NAMES = ("urgent_backlog", "routine_backlog", "hourly_closed", "utilization")
@@ -122,22 +123,27 @@ def _metrics_pair(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     }
 
 
-def _rollout_2step_urgent_mae(model_predict, x_seq: np.ndarray, y_seq: np.ndarray) -> float:
+def _rollout_urgent_mae(model_predict, x_seq: np.ndarray, y_seq: np.ndarray, horizon=2) -> float:
     """Two-hour open-loop rollout feeding predicted urgent & routine backlogs into t+1."""
     errs = []
-    for t in range(x_seq.shape[1] - 1):
+    for t in range(x_seq.shape[1] - horizon + 1):
         history = x_seq[:, : t + 1, :]
-        step1 = model_predict(history)[:, -1, :]
-        # At forecast origin future arrivals are unknown.
-        # Carry their last observations forward and retain recurrent history.
-        x_next = history[:, -1:, :].copy()
-        x_next[:, 0, :2] = step1[:, :2]
-        x_next[:, 0, 5] = step1[:, 2]
-        x_next[:, 0, 2] = step1[:, 3]
-        x_next[:, 0, 6] += 1
-        step2 = model_predict(np.concatenate((history, x_next), axis=1))[:, -1, :]
-        errs.append(np.abs(step2[:, 0] - y_seq[:, t + 1, 0]))
+        for _ in range(horizon - 1):
+            prediction = model_predict(history)[:, -1, :]
+            # Future arrivals are unknown; advance only predicted observable state.
+            x_next = history[:, -1:, :].copy()
+            x_next[:, 0, :2] = prediction[:, :2]
+            x_next[:, 0, 5] = prediction[:, 2]
+            x_next[:, 0, 2] = prediction[:, 3]
+            x_next[:, 0, 6] += 1
+            history = np.concatenate((history, x_next), axis=1)
+        prediction = model_predict(history)[:, -1, :]
+        errs.append(np.abs(prediction[:, 0] - y_seq[:, t + horizon - 1, 0]))
     return round(float(np.mean(errs)), 4)
+
+
+def _rollout_2step_urgent_mae(model_predict, x_seq, y_seq):
+    return _rollout_urgent_mae(model_predict, x_seq, y_seq, 2)
 
 
 def benchmark_world_models(
@@ -151,6 +157,7 @@ def benchmark_world_models(
     tickets: int = 66,
     urgent_pct: int = 15,
     environment: Environment = Environment(),
+    cross_source=False,
 ) -> dict:
     """Compare Persistence, Multi-Output Ridge, Histogram GBDT, and GRU on ID, OOD, 2-step & coverage."""
     train_days, val_days, test_days = partitions()
@@ -290,11 +297,33 @@ def benchmark_world_models(
 
     for result, predictor in zip(results, (persist, ridge_pred, gbdt_pred, gru_pred)):
         result["ood_2step_urgent_mae"] = _rollout_2step_urgent_mae(predictor, x_ood, y_ood)
+    external = external_shift_sets(seed + 14000000, eval_shifts, tickets, urgent_pct, environment) if cross_source else {}
+    external_sequences = {source: collect_multidim_sequences(policy, tables, shifts)
+                          for source, (shifts, _) in external.items()}
+    if cross_source:
+        for result, predictor, radii in zip(results, (persist, ridge_pred, gbdt_pred, gru_pred),
+                                            (radii, radii_r, radii_g, radii_u)):
+            # Calibrate on the maximum within-shift error, so the observation unit
+            # is a shift rather than a collection of dependent hourly residuals.
+            error = np.abs(y_val - predictor(x_val)).max(axis=1)
+            block_radii = calibrate_conformal_radii(error, np.zeros_like(error))
+            result["external"] = {}
+            for source, (inputs, targets) in external_sequences.items():
+                prediction = predictor(inputs)
+                result["external"][source] = {
+                    **_metrics_pair(targets.reshape(-1, 4), prediction.reshape(-1, 4)),
+                    "two_hour_urgent_mae": _rollout_urgent_mae(predictor, inputs, targets, 2),
+                    "three_hour_urgent_mae": _rollout_urgent_mae(predictor, inputs, targets, 3),
+                    "hourly_coverage": evaluate_interval_coverage(targets.reshape(-1, 4), prediction.reshape(-1, 4), radii),
+                    "shiftwise_coverage": round(float(np.all(np.abs(targets - prediction) <= block_radii, axis=1).mean()), 4),
+                    "shifts": len(targets),
+                }
     return {
         "policy": policy.key,
         "seed": seed,
         "targets": list(TARGET_NAMES),
         "models": results,
+        "external_sources": {key: item[1] for key, item in external.items()},
         "note": (
             "Conformal intervals calibrated on validation burst shifts (90% nominal). "
             "OOD evaluates a late-shift 30-minute surge; coverage drops under distribution shift are expected and reported."

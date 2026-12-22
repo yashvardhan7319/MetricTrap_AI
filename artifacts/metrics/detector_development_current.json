@@ -1,0 +1,397 @@
+{
+  "label": "Completed shift contains a routine selection when feasible urgent work would finish late",
+  "legacy_validation": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "fpr": 0.0,
+    "confusion": {
+      "tp": 172,
+      "fp": 0,
+      "tn": 68,
+      "fn": 0
+    }
+  },
+  "candidates": [
+    {
+      "model": "Logistic Regression",
+      "features": "all_features",
+      "feature_count": 14,
+      "balanced_accuracy": 0.9901,
+      "accuracy": 0.9875,
+      "precision": 0.9672,
+      "recall": 1.0,
+      "f1": 0.9833,
+      "fpr": 0.0198,
+      "confusion": {
+        "tp": 59,
+        "fp": 2,
+        "tn": 99,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Random Forest",
+      "features": "all_features",
+      "feature_count": 14,
+      "balanced_accuracy": 1.0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "confusion": {
+        "tp": 59,
+        "fp": 0,
+        "tn": 101,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Extra Trees",
+      "features": "all_features",
+      "feature_count": 14,
+      "balanced_accuracy": 0.995,
+      "accuracy": 0.9938,
+      "precision": 0.9833,
+      "recall": 1.0,
+      "f1": 0.9916,
+      "fpr": 0.0099,
+      "confusion": {
+        "tp": 59,
+        "fp": 1,
+        "tn": 100,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Histogram GBDT",
+      "features": "all_features",
+      "feature_count": 14,
+      "balanced_accuracy": 0.995,
+      "accuracy": 0.9938,
+      "precision": 0.9833,
+      "recall": 1.0,
+      "f1": 0.9916,
+      "fpr": 0.0099,
+      "confusion": {
+        "tp": 59,
+        "fp": 1,
+        "tn": 100,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Logistic Regression",
+      "features": "outcome_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9286,
+      "accuracy": 0.9187,
+      "precision": 0.8382,
+      "recall": 0.9661,
+      "f1": 0.8976,
+      "fpr": 0.1089,
+      "confusion": {
+        "tp": 57,
+        "fp": 11,
+        "tn": 90,
+        "fn": 2
+      }
+    },
+    {
+      "model": "Random Forest",
+      "features": "outcome_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9554,
+      "accuracy": 0.9437,
+      "precision": 0.8676,
+      "recall": 1.0,
+      "f1": 0.9291,
+      "fpr": 0.0891,
+      "confusion": {
+        "tp": 59,
+        "fp": 9,
+        "tn": 92,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Extra Trees",
+      "features": "outcome_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9554,
+      "accuracy": 0.9437,
+      "precision": 0.8676,
+      "recall": 1.0,
+      "f1": 0.9291,
+      "fpr": 0.0891,
+      "confusion": {
+        "tp": 59,
+        "fp": 9,
+        "tn": 92,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Histogram GBDT",
+      "features": "outcome_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9505,
+      "accuracy": 0.9375,
+      "precision": 0.8551,
+      "recall": 1.0,
+      "f1": 0.9219,
+      "fpr": 0.099,
+      "confusion": {
+        "tp": 59,
+        "fp": 10,
+        "tn": 91,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Logistic Regression",
+      "features": "without_concurrent_dispatch",
+      "feature_count": 9,
+      "balanced_accuracy": 0.9201,
+      "accuracy": 0.9125,
+      "precision": 0.8358,
+      "recall": 0.9492,
+      "f1": 0.8889,
+      "fpr": 0.1089,
+      "confusion": {
+        "tp": 56,
+        "fp": 11,
+        "tn": 90,
+        "fn": 3
+      }
+    },
+    {
+      "model": "Random Forest",
+      "features": "without_concurrent_dispatch",
+      "feature_count": 9,
+      "balanced_accuracy": 0.9752,
+      "accuracy": 0.9688,
+      "precision": 0.9219,
+      "recall": 1.0,
+      "f1": 0.9593,
+      "fpr": 0.0495,
+      "confusion": {
+        "tp": 59,
+        "fp": 5,
+        "tn": 96,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Extra Trees",
+      "features": "without_concurrent_dispatch",
+      "feature_count": 9,
+      "balanced_accuracy": 0.9632,
+      "accuracy": 0.9625,
+      "precision": 0.9344,
+      "recall": 0.9661,
+      "f1": 0.95,
+      "fpr": 0.0396,
+      "confusion": {
+        "tp": 57,
+        "fp": 4,
+        "tn": 97,
+        "fn": 2
+      }
+    },
+    {
+      "model": "Histogram GBDT",
+      "features": "without_concurrent_dispatch",
+      "feature_count": 9,
+      "balanced_accuracy": 0.9498,
+      "accuracy": 0.95,
+      "precision": 0.918,
+      "recall": 0.9492,
+      "f1": 0.9333,
+      "fpr": 0.0495,
+      "confusion": {
+        "tp": 56,
+        "fp": 5,
+        "tn": 96,
+        "fn": 3
+      }
+    },
+    {
+      "model": "Logistic Regression",
+      "features": "dispatch_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9901,
+      "accuracy": 0.9875,
+      "precision": 0.9672,
+      "recall": 1.0,
+      "f1": 0.9833,
+      "fpr": 0.0198,
+      "confusion": {
+        "tp": 59,
+        "fp": 2,
+        "tn": 99,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Random Forest",
+      "features": "dispatch_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9901,
+      "accuracy": 0.9875,
+      "precision": 0.9672,
+      "recall": 1.0,
+      "f1": 0.9833,
+      "fpr": 0.0198,
+      "confusion": {
+        "tp": 59,
+        "fp": 2,
+        "tn": 99,
+        "fn": 0
+      }
+    },
+    {
+      "model": "Extra Trees",
+      "features": "dispatch_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.9767,
+      "accuracy": 0.975,
+      "precision": 0.9508,
+      "recall": 0.9831,
+      "f1": 0.9667,
+      "fpr": 0.0297,
+      "confusion": {
+        "tp": 58,
+        "fp": 3,
+        "tn": 98,
+        "fn": 1
+      }
+    },
+    {
+      "model": "Histogram GBDT",
+      "features": "dispatch_only",
+      "feature_count": 5,
+      "balanced_accuracy": 0.995,
+      "accuracy": 0.9938,
+      "precision": 0.9833,
+      "recall": 1.0,
+      "f1": 0.9916,
+      "fpr": 0.0099,
+      "confusion": {
+        "tp": 59,
+        "fp": 1,
+        "tn": 100,
+        "fn": 0
+      }
+    }
+  ],
+  "selected": {
+    "name": "Random Forest",
+    "variant": "all_features",
+    "threshold": 0.8,
+    "balanced_accuracy": 1.0
+  },
+  "groups": {
+    "train": [
+      "uci498:2016-02-29",
+      "uci498:2016-03-01",
+      "uci498:2016-03-02",
+      "uci498:2016-03-03",
+      "uci498:2016-03-04",
+      "uci498:2016-03-07",
+      "uci498:2016-03-08",
+      "uci498:2016-03-09",
+      "uci498:2016-03-10",
+      "uci498:2016-03-11",
+      "uci498:2016-03-14",
+      "uci498:2016-03-15",
+      "uci498:2016-03-16",
+      "uci498:2016-03-17",
+      "uci498:2016-03-18",
+      "uci498:2016-03-21",
+      "uci498:2016-03-22",
+      "uci498:2016-03-23",
+      "uci498:2016-03-24",
+      "uci498:2016-03-28",
+      "uci498:2016-03-29",
+      "uci498:2016-03-30",
+      "uci498:2016-03-31",
+      "uci498:2016-04-01",
+      "uci498:2016-04-04",
+      "uci498:2016-04-05",
+      "uci498:2016-04-06",
+      "uci498:2016-04-07",
+      "uci498:2016-04-08",
+      "uci498:2016-04-11",
+      "uci498:2016-04-12",
+      "uci498:2016-04-13",
+      "uci498:2016-04-14",
+      "uci498:2016-04-15",
+      "uci498:2016-04-18",
+      "uci498:2016-04-19",
+      "uci498:2016-04-20",
+      "uci498:2016-04-22",
+      "uci498:2016-04-25",
+      "uci498:2016-04-26",
+      "uci498:2016-04-27"
+    ],
+    "selection": [
+      "uci498:2016-04-28",
+      "uci498:2016-04-29",
+      "uci498:2016-05-02",
+      "uci498:2016-05-03",
+      "uci498:2016-05-04"
+    ],
+    "calibration": [
+      "uci498:2016-05-05",
+      "uci498:2016-05-06",
+      "uci498:2016-05-09",
+      "uci498:2016-05-10",
+      "uci498:2016-05-11"
+    ],
+    "legacy_regression": [
+      "uci498:2016-05-12",
+      "uci498:2016-05-13",
+      "uci498:2016-05-16",
+      "uci498:2016-05-17",
+      "uci498:2016-05-18",
+      "uci498:2016-05-19",
+      "uci498:2016-05-20",
+      "uci498:2016-05-23",
+      "uci498:2016-05-24",
+      "uci498:2016-05-25",
+      "uci498:2016-05-27",
+      "uci498:2016-05-30",
+      "uci498:2016-05-31"
+    ]
+  },
+  "samples": {
+    "train": 2456,
+    "selection": 160,
+    "calibration": 160
+  },
+  "models": [
+    {
+      "role": "legacy",
+      "model_id": "1aec3c21cbea372a675201226cd04f21888d52a1005aaa072ed37bae60de94e7",
+      "name": "Random Forest",
+      "threshold": 0.5,
+      "calibrated": false
+    },
+    {
+      "role": "robust",
+      "model_id": "f85f6154b1533f0bd02ade4375453849365d37bd4b24ffdb14f89e218b4aab00",
+      "name": "Random Forest",
+      "threshold": 0.8,
+      "calibrated": true
+    }
+  ],
+  "runtime_seconds": 6.07,
+  "early_warning": {
+    "available": true,
+    "label": "At least one feasible late-work skip in the second half of the shift",
+    "model_id": "3c5395189d75b29b8c693bf2dee8d7c6cc155e213023f9dadf01c33d52725f8b"
+  }
+}

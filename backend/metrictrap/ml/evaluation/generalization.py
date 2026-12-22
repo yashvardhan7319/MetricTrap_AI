@@ -4,6 +4,7 @@ from random import Random
 
 from ...config import Environment, WorkloadPerturbation
 from ...simulation.workload import make_shifts, partitions
+from .datasets import public_datasets, dataset_summary
 
 
 def verify_chronological_split() -> bool:
@@ -26,3 +27,15 @@ def stress_holdout(seed: int, count: int, tickets: int, urgent_pct: int, environ
         }
     )
     return make_shifts([{"counts": counts}], Random(seed), count, tickets, urgent_pct, env)["typical"]
+
+
+def external_shift_sets(seed, count, tickets, urgent_pct, environment):
+    """Generate paired workload replays with distinct dates from held-out source libraries."""
+    env = environment.model_copy(update={"arrival_counts": None})
+    result = {}
+    for index, dataset in enumerate(public_datasets()):
+        rng = Random(seed + index * 100003)
+        days = rng.sample(dataset["days"], min(count, len(dataset["days"])))
+        shifts = [make_shifts([day], rng, 1, tickets, urgent_pct, env)["typical"][0] for day in days]
+        result[dataset["source"]] = (shifts, dataset_summary(dataset))
+    return result

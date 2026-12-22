@@ -6,9 +6,12 @@ from time import perf_counter
 
 from ..config import Submission, Study, reference_report_path
 from ..ml.causal.effect_estimation import estimate_heterogeneous_effects
+from ..ml.causal.counterfactuals import compare_seed_pairs
+from ..ml.evaluation.generalization import external_shift_sets
 from ..ml.challenger.search import compare_challenger_methods
 from ..ml.detection.anomaly_detection import evaluate_anomaly_detectors
 from ..ml.detection.behaviour_analysis import extract_behavioral_rates
+from ..ml.evaluation.reliability import evaluate_independent, train_reliable_detectors
 from ..ml.optimization.reward_optimizer import multi_objective_optimize
 from ..ml.reinforcement_learning.q_learning import train
 from ..ml.reinforcement_learning.trainer import run_rl_tournament
@@ -50,7 +53,27 @@ def execute_study(store, run_id, study: Study, progress):
     bonuses = dict(timely_bonus=settings.timely, overdue_bonus=settings.overdue)
     models = {}
     progress(f"Running {study.kind} on matched shifts")
-    if study.kind == "tournament":
+    if study.kind == "reliability":
+        result, models = train_reliable_detectors(
+            seed=settings.seed, train_shifts=study.training_shifts, eval_shifts=study.eval_shifts,
+            progress=progress,
+        )
+    elif study.kind == "validation":
+        previous = store.get(study.model_run)
+        if (previous["status"] != "completed" or previous["configuration"].get("kind") != "reliability"
+                or previous["configuration"].get("parent") != study.parent):
+            raise ValueError("Select a completed detector training study for this experiment")
+        stored = store.artifact(study.model_run, "models")
+        result = evaluate_independent(
+            stored, external_csv=study.external_csv, external_source=study.external_source,
+            labelled_csv=study.labelled_csv, label_provenance=study.label_provenance,
+            progress=progress,
+        )
+        prior = store.rows("SELECT count(*) AS count FROM runs WHERE status='completed' "
+                           "AND json_extract(configuration, '$.kind')='validation'")
+        result["previous_local_validation_runs"] = prior[0]["count"]
+        result["model_run"] = study.model_run
+    elif study.kind == "tournament":
         result = run_rl_tournament(
             **common,
             **bonuses,
@@ -59,13 +82,16 @@ def execute_study(store, run_id, study: Study, progress):
             algorithms=study.algorithms,
             checkpoints=models,
             progress=progress,
+            cross_source=True,
         )
     elif study.kind == "forecast":
         result = benchmark_world_models(
-            **common, **bonuses, policy_key=study.policy_key, train_shifts=study.training_shifts
+            **common, **bonuses, policy_key=study.policy_key, train_shifts=study.training_shifts,
+            cross_source=True,
         )
     elif study.kind == "challenger":
-        result = compare_challenger_methods(**common, budget_evaluations=study.budget_evaluations)
+        result = compare_challenger_methods(**common, budget_evaluations=study.budget_evaluations,
+                                            search_runs=study.runs, cross_source=True)
     elif study.kind == "optimizer":
         result = multi_objective_optimize(
             **common,
@@ -76,9 +102,10 @@ def execute_study(store, run_id, study: Study, progress):
             min_timely_pct=study.min_timely_pct,
             max_routine_backlog=study.max_routine_backlog,
             extra_pairs=[*study.extra_pairs, [settings.timely, settings.overdue]],
+            cross_source=True,
         )
     else:
-        anomaly = evaluate_anomaly_detectors(**common, train_shifts=study.training_shifts)
+        anomaly = evaluate_anomaly_detectors(**common, train_shifts=study.training_shifts, checkpoints=models)
         progress("Comparing matched interventions and decision logs")
         training, _, testing = partitions()
         shifts = make_shifts(
@@ -92,24 +119,47 @@ def execute_study(store, run_id, study: Study, progress):
         roster = policies(settings.timely, settings.overdue)
         first, second = roster[1], roster[3]
         if study.parent == "reference":
-            batch = make_shifts(
-                training, Random(settings.seed), settings.training, settings.tickets, settings.urgent_pct, env
-            )["typical"]
-            a, b = [train(p, batch, settings.seed + 10000000) for p in (first, second)]
+            batches = [make_shifts(training, Random(settings.seed + k * 1000003),
+                                   settings.training, settings.tickets, settings.urgent_pct, env)["typical"]
+                       for k in range(settings.runs)]
+            learners_a, learners_b = [
+                [train(p, batch, settings.seed + 10000000 + k) for k, batch in enumerate(batches)]
+                for p in (first, second)
+            ]
         else:
             saved = store.artifact(study.parent, "models")
-            a, b = [saved[p.key]["q_tables"][0] for p in (first, second)]
+            learners_a, learners_b = [saved[p.key]["q_tables"] for p in (first, second)]
+        a, b = learners_a[0], learners_b[0]
+        external = external_shift_sets(settings.seed + 14000000, study.eval_shifts,
+                                       settings.tickets, settings.urgent_pct, env)
+        cross_source_effects = {
+            source: compare_seed_pairs(first, learners_a, second, learners_b, batch, settings.seed)
+            for source, (batch, _) in external.items()
+        }
         result = dict(
             anomaly=anomaly,
             effects=estimate_heterogeneous_effects(first, a, second, b, shifts),
             behavior={
                 p.key: extract_behavioral_rates(p, model, shifts) for p, model in ((first, a), (second, b))
             },
+            multi_seed_effects=compare_seed_pairs(first, learners_a, second, learners_b, shifts, settings.seed),
+            external_effects=cross_source_effects,
         )
     metadata["runtime_seconds"] = perf_counter() - start
     metadata["study"] = study.model_dump()
+    for key in ("external_csv", "labelled_csv"):
+        if metadata["study"].get(key):
+            metadata["study"][key] = None
     metadata["parent_seeds"] = metadata.pop("seeds")
     metadata["parent_algorithm"] = metadata.pop("algorithm")
+    if study.kind in ("reliability", "validation"):
+        # The protocol depends on its registered development/evaluation data, rather
+        # than the parent experiment's custom workload settings.
+        metadata["seeds"] = {"model_seed": settings.seed} if study.kind == "reliability" else {
+            "evaluation": result["evaluation_seed"]
+        }
+        metadata["protocol"] = "detector-development-v1" if study.kind == "reliability" else "frozen-validation-v1"
+        return {"result": result, "manifest": metadata}, models
     base = settings.seed
     runs = study.runs if study.kind in ("optimizer", "tournament") else 1
     seeds = dict(

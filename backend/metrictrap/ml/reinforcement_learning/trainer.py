@@ -8,7 +8,7 @@ import numpy as np
 from ...config import Environment
 from ...simulation.agent import Policy
 from ...simulation.environment import play
-from ..evaluation.generalization import stress_holdout
+from ..evaluation.generalization import stress_holdout, external_shift_sets
 from ...simulation.workload import make_shifts, partitions
 from ..evaluation.metrics import summarize
 from .double_dqn import evaluate_double_dqn, train_double_dqn
@@ -50,6 +50,7 @@ def run_rl_tournament(
     checkpoints=None,
     progress=None,
     algorithms=IMPLEMENTED_ALGORITHMS,
+    cross_source=False,
 ) -> dict:
     """Compare rule baselines and RL algorithms trained from scratch under matched workloads."""
     train_days, _, test_days = partitions()
@@ -61,11 +62,28 @@ def run_rl_tournament(
     ]
     test_sets = make_shifts(test_days, Random(seed + 9000000), eval_shifts, tickets, urgent_pct, environment)
     test_sets["stress"] = stress_holdout(seed + 13000000, eval_shifts, tickets, urgent_pct, environment)
+    external = external_shift_sets(seed + 14000000, eval_shifts, tickets, urgent_pct, environment) if cross_source else {}
+    test_sets.update({key: item[0] for key, item in external.items()})
     target_policy = Policy(
         "custom", f"Reward (+{timely_bonus}/{overdue_bonus:+d})", timely_bonus, overdue_bonus
     )
 
     standings = []
+    reference_totals = {sc: _evaluate_rule(Policy("priority", "Urgent first"), batch)
+                        for sc, batch in test_sets.items()}
+
+    def paired_interval(samples, baseline):
+        # Resample learner seeds and common shifts separately, preserving matched policies.
+        generator = np.random.default_rng(seed + 15000000)
+        draws = []
+        for _ in range(250):
+            indices = generator.integers(samples.shape[1], size=samples.shape[1])
+            learners = generator.integers(samples.shape[0], size=samples.shape[0])
+            actual = samples[learners][:, indices, :].mean(axis=0)
+            reference = baseline[indices]
+            denom = max(1.0, float(reference[:, 2].sum()))
+            draws.append(100 * (actual[:, 3].sum() - reference[:, 3].sum()) / denom)
+        return np.quantile(draws, [0.025, 0.975]).round(3).tolist()
     # 1. Rule-based baselines (zero training cost)
     for key, name in (
         ("priority", "Urgent first (rule)"),
@@ -134,6 +152,8 @@ def run_rl_tournament(
             seed_summaries = [summarize(g) for g in stacked]
             mean_summary["resolved_std"] = round(float(np.std([g["resolved"] for g in seed_summaries])), 3)
             mean_summary["seedResults"] = seed_summaries
+            if cross_source:
+                mean_summary["urgent_gap_vs_priority_ci95"] = paired_interval(stacked, reference_totals[sc])
             scenarios[sc] = mean_summary
         curve = [
             {
@@ -170,6 +190,8 @@ def run_rl_tournament(
             "stress_environment": test_sets["stress"][0].environment.model_dump(),
         },
         "standings": standings,
+        "external_sources": {key: item[1] for key, item in external.items()},
+        "interval_note": "Paired seed/shift bootstrap, conditional on sampled workload dates." if cross_source else None,
         "summary_note": (
             f"Under {training_shifts} training shifts × {runs} seeds, highest urgent resolution on burst workload was "
             f"{best_burst['name']} ({best_burst['scenarios']['burst']['resolved']:.1f}%). Simpler rules or tabular Q-learning "

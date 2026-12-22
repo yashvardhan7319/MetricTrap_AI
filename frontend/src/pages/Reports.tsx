@@ -26,10 +26,10 @@ export function Reports({ report, name, online }: { report: Report; name: string
           <div className="tools">
             {server ? (
               <>
-                <a className="primary" href={baseUrl + 'pdf-executive'}>
+                <a className="primary" download href={baseUrl + 'pdf-executive'}>
                   <Download size={14} /> Executive PDF
                 </a>
-                <a className="secondary" href={baseUrl + 'pdf-technical'}>
+                <a className="secondary" download href={baseUrl + 'pdf-technical'}>
                   <Download size={14} /> Technical PDF
                 </a>
               </>
@@ -45,10 +45,10 @@ export function Reports({ report, name, online }: { report: Report; name: string
           <div className="tools">
             {server ? (
               <>
-                <a className="primary" href={baseUrl + 'docx-executive'}>
+                <a className="primary" download href={baseUrl + 'docx-executive'}>
                   <Download size={14} /> Executive DOCX
                 </a>
-                <a className="secondary" href={baseUrl + 'docx-technical'}>
+                <a className="secondary" download href={baseUrl + 'docx-technical'}>
                   <Download size={14} /> Technical DOCX
                 </a>
               </>
@@ -63,7 +63,7 @@ export function Reports({ report, name, online }: { report: Report; name: string
           <p>Workbook with policy metrics, risks and saved analyses. CSV contains policy results only.</p>
           <div className="tools">
             {server && (
-              <a className="primary" href={baseUrl + 'xlsx'}>
+              <a className="primary" download href={baseUrl + 'xlsx'}>
                 <FileSpreadsheet size={14} /> Download XLSX
               </a>
             )}
@@ -79,13 +79,13 @@ export function Reports({ report, name, online }: { report: Report; name: string
           <div className="tools">
             {server ? (
               <>
-                <a className="secondary" href={baseUrl + 'html-executive'}>
+                <a className="secondary" download href={baseUrl + 'html-executive'}>
                   Executive HTML
                 </a>
-                <a className="secondary" href={baseUrl + 'html-technical'}>
+                <a className="secondary" download href={baseUrl + 'html-technical'}>
                   Technical HTML
                 </a>
-                <a className="secondary" href={baseUrl + 'json'}>
+                <a className="secondary" download href={baseUrl + 'json'}>
                   JSON
                 </a>
               </>

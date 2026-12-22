@@ -44,6 +44,9 @@ export function download(name: string, body: string, mime: string) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([body], { type: mime }))
   link.download = name
+  link.style.display = 'none'
+  document.body.appendChild(link)
   link.click()
+  link.remove()
   setTimeout(() => URL.revokeObjectURL(link.href), 1500)
 }

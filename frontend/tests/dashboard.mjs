@@ -25,8 +25,10 @@ try {
   const sections = await page.locator('nav button').allTextContents()
   assert.equal(sections.length, 14)
   const visit = async (name) => {
-    if (await button('Menu').isVisible()) await button('Menu').click()
-    await page.locator('nav').getByRole('button', { name, exact: true }).click()
+    const target = page.locator('nav').getByRole('button', { name, exact: true })
+    // Collapsed mobile navigation hides the target; the click auto-waits for the toggle.
+    if (!(await target.isVisible())) await button('Menu').click()
+    await target.click()
     await page.getByRole('heading', { name, level: 1, exact: true }).waitFor()
   }
   const checkLayout = async (where) => {
@@ -56,8 +58,13 @@ try {
     })
     errors.push(...issues.map((s) => where + ' ' + s))
   }
+  const resize = async (width, height) => {
+    await page.setViewportSize({ width, height })
+    // Some engines apply the resize asynchronously; wait until layout reflects it.
+    await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
+  }
   for (const width of [1440, 900, 390, 320]) {
-    await page.setViewportSize({ width, height: 800 })
+    await resize(width, 800)
     for (const name of sections) {
       await visit(name)
       await checkLayout(width + ' ' + name)
@@ -69,7 +76,7 @@ try {
     assert.ok(bounds.y + bounds.height <= (await button('Queue benchmark').boundingBox()).y)
     await button('Close').click()
   }
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resize(390, 844)
   await visit('Environment')
   await button('Validate CSV profile').click()
   await button('Use for next experiment').click()
@@ -125,9 +132,17 @@ try {
     await checkLayout(name + ' results')
   }
   await visit('Analytics')
-  await button('Train and freeze detectors').click()
+  // Wait for saved Analytics results above IndependentValidation so layout settles before clicking.
+  await page.getByText(/· high volume/).first().waitFor()
+  await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith('/api/studies') && res.request().method() === 'POST' && res.ok()),
+    button('Train and freeze detectors').click()
+  ])
   await page.getByText(/Development selection:/).waitFor({ timeout: 90000 })
-  await button('Evaluate independent datasets').click()
+  await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith('/api/studies') && res.request().method() === 'POST' && res.ok()),
+    button('Evaluate independent datasets').click()
+  ])
   await page.getByText(/Previous completed validation jobs/).waitFor({ timeout: 90000 })
   await page.getByLabel('Inspect dataset').selectOption('2')
   await page.getByRole('heading', { name: 'Confusion matrix' }).waitFor()
@@ -143,7 +158,13 @@ try {
   const exports = page.locator('.export-grid a, .export-grid button')
   assert.equal(await exports.count(), 9)
   for (const control of await exports.all()) {
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), control.click()])
+    const label = (await control.textContent())?.trim() || 'export'
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000 }).catch((err) => {
+        throw new Error('Download timed out for "' + label + '": ' + err.message)
+      }),
+      control.click()
+    ])
     assert.equal(await download.failure(), null)
     const data = await readFile(await download.path())
     const extension = download.suggestedFilename().split('.').pop()

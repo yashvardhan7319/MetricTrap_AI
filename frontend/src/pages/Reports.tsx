@@ -1,8 +1,10 @@
 import { Download, FileSpreadsheet, FileJson, FileText } from 'lucide-react'
+import reference from '../../../artifacts/experiments/reference/report.json'
 import { exportCsv, exportHtml, exportJson } from '../services/reports'
 import type { Report } from '../types'
 
 export function Reports({ report, name, online }: { report: Report; name: string; online: boolean }) {
+  const server = online && (report.manifest?.run_id || report === reference)
   const targetId = report.manifest?.run_id ?? 'reference'
   const baseUrl = '/api/runs/' + encodeURIComponent(targetId) + '/export/'
 
@@ -11,15 +13,18 @@ export function Reports({ report, name, online }: { report: Report; name: string
       <h2>Formal research reports · {name}</h2>
       <p>
         Every figure, chart, table, and risk classification is generated directly from the active validated experiment
-        record (seed {report.settings.seed}). Scope boundaries, negative outcomes, and data provenance are included in
-        every format.
+        record (seed {report.settings.seed}). Reports include the latest completed analysis of each kind and forecast
+        policy.
       </p>
       <div className="export-grid">
         <div className="export-card">
-          <h3>Formal A4 PDF (ReportLab)</h3>
-          <p>Cover page, numbered sections, embedded Matplotlib charts, risk register, running headers &amp; page numbers.</p>
+          <h3>A4 PDF</h3>
+          <p>
+            Cover page, numbered sections, embedded Matplotlib charts, risk register, running headers &amp; page
+            numbers.
+          </p>
           <div className="tools">
-            {online ? (
+            {server ? (
               <>
                 <a className="primary" href={baseUrl + 'pdf-executive'}>
                   <Download size={14} /> Executive PDF
@@ -38,7 +43,7 @@ export function Reports({ report, name, online }: { report: Report; name: string
           <h3>Editable A4 Word (.docx)</h3>
           <p>Structured Word document with styled tables, embedded high-DPI charts, and reproducibility appendix.</p>
           <div className="tools">
-            {online ? (
+            {server ? (
               <>
                 <a className="primary" href={baseUrl + 'docx-executive'}>
                   <Download size={14} /> Executive DOCX
@@ -55,9 +60,9 @@ export function Reports({ report, name, online }: { report: Report; name: string
 
         <div className="export-card">
           <h3>Multi-sheet Excel (.xlsx) &amp; CSV</h3>
-          <p>5-sheet Excel workbook (Summary, Scenarios, Validation, Challenger, Risks) plus flat CSV export.</p>
+          <p>Workbook with policy metrics, risks and saved analyses. CSV contains policy results only.</p>
           <div className="tools">
-            {online && (
+            {server && (
               <a className="primary" href={baseUrl + 'xlsx'}>
                 <FileSpreadsheet size={14} /> Download XLSX
               </a>
@@ -72,20 +77,42 @@ export function Reports({ report, name, online }: { report: Report; name: string
           <h3>Standalone A4 HTML &amp; Structured JSON</h3>
           <p>Print-ready HTML reports plus complete validated JSON artifact for programmatic reproducibility.</p>
           <div className="tools">
-            <button className="secondary" onClick={() => exportHtml(report, name, 'executive')}>
-              <FileText size={14} /> Executive HTML
-            </button>
-            <button className="secondary" onClick={() => exportHtml(report, name, 'technical')}>
-              <FileText size={14} /> Technical HTML
-            </button>
-            <button className="secondary" onClick={() => exportJson(report)}>
-              <FileJson size={14} /> JSON
-            </button>
+            {server ? (
+              <>
+                <a className="secondary" href={baseUrl + 'html-executive'}>
+                  Executive HTML
+                </a>
+                <a className="secondary" href={baseUrl + 'html-technical'}>
+                  Technical HTML
+                </a>
+                <a className="secondary" href={baseUrl + 'json'}>
+                  JSON
+                </a>
+              </>
+            ) : (
+              <>
+                <button className="secondary" onClick={() => exportHtml(report, name, 'executive')}>
+                  <FileText size={14} /> Executive HTML
+                </button>
+                <button className="secondary" onClick={() => exportHtml(report, name, 'technical')}>
+                  <FileText size={14} /> Technical HTML
+                </button>
+                <button className="secondary" onClick={() => exportJson(report)}>
+                  <FileJson size={14} /> JSON
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
       <p className="note">
-        Active source: {report.manifest?.run_id ? `Saved SQLite run (${report.manifest.run_id})` : 'Verified saved seed-42 reference run'}.
+        Active source:{' '}
+        {report.manifest?.run_id
+          ? `Saved SQLite run (${report.manifest.run_id})`
+          : server
+            ? 'Verified saved seed-42 reference run'
+            : name}
+        .
       </p>
     </section>
   )

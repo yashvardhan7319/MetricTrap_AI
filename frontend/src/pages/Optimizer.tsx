@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 import type { Report } from '../types'
-import { api, online } from '../services/api'
+import { useStudy } from '../hooks/useStudy'
+import { online } from '../services/api'
 
 type ParetoItem = {
   key: string
@@ -16,6 +17,7 @@ type ParetoItem = {
 }
 
 type OptResult = {
+  constraints: { min_urgent_resolved_pct: number; max_routine_backlog: number; min_timely_pct: number }
   pareto_frontier: ParetoItem[]
   held_out_pareto: ParetoItem[]
   recommended: ParetoItem | null
@@ -27,37 +29,22 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
   const [target, setTarget] = useState(90)
   const [maxRoutine, setMaxRoutine] = useState(3.0)
   const [minTimely, setMinTimely] = useState(50)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [opt, setOpt] = useState<OptResult | null>(null)
+  const [extraTimely, setExtraTimely] = useState(8)
+  const [extraLate, setExtraLate] = useState(3)
+  const { busy, start, status, result: opt } = useStudy<OptResult>(report, 'optimizer')
 
-  const chosen = report.validation.find(t => t.worst >= target)
-  const scores = report.policies.find(p => p.key === chosen?.key)?.scenarios
-  const worst = scores && Math.min(...Object.values(scores).map(s => s.resolved))
+  const chosen = report.validation.find((t) => t.worst >= target)
+  const scores = report.policies.find((p) => p.key === chosen?.key)?.scenarios
+  const worst = scores && Math.min(...Object.values(scores).map((s) => s.resolved))
 
-  async function runPareto() {
-    setBusy(true)
-    setError('')
-    try {
-      const data = await api<OptResult>('/api/policies/optimize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          seed: report.settings.seed,
-          min_urgent_resolved_pct: target,
-          max_routine_backlog: maxRoutine,
-          min_timely_pct: minTimely,
-          training_shifts: 200,
-          eval_shifts: 40
-        })
-      })
-      setOpt(data)
-    } catch (e) {
-      setError(String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const runPareto = () =>
+    start({
+      min_urgent_resolved_pct: target,
+      max_routine_backlog: maxRoutine,
+      min_timely_pct: minTimely,
+      eval_shifts: 40,
+      extra_pairs: [[extraTimely, extraLate]]
+    })
 
   return (
     <>
@@ -70,9 +57,9 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
         </p>
         <label className="target">
           Minimum urgent completion across all workloads <b>{target}%</b>
-          <input type="range" min="0" max="100" value={target} onChange={e => setTarget(+e.target.value)} />
+          <input type="range" min="0" max="100" value={target} onChange={(e) => setTarget(+e.target.value)} />
         </label>
-        {report.validation.map(t => (
+        {report.validation.map((t) => (
           <div className="track" key={t.key}>
             <span>+{t.bonus} points</span>
             <div>
@@ -107,7 +94,7 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
             <h2>No tested bonus reaches {target}%</h2>
             <p>
               Each policy fell short on at least one validation workload. The best worst-case completion rate was{' '}
-              {Math.max(...report.validation.map(t => t.worst)).toFixed(2)}%.
+              {Math.max(...report.validation.map((t) => t.worst)).toFixed(2)}%.
             </p>
           </>
         )}
@@ -131,11 +118,11 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                 Max routine
                 <input
                   type="number"
-                  min={0.5}
-                  max={10}
+                  min={0}
+                  max={500}
                   step={0.5}
                   value={maxRoutine}
-                  onChange={e => setMaxRoutine(Number(e.target.value) || 3)}
+                  onChange={(e) => setMaxRoutine(Number(e.target.value))}
                   style={{ width: 72, marginLeft: 6 }}
                 />
               </label>
@@ -147,8 +134,28 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                   max={100}
                   step={5}
                   value={minTimely}
-                  onChange={e => setMinTimely(Number(e.target.value) || 50)}
+                  onChange={(e) => setMinTimely(Number(e.target.value))}
                   style={{ width: 72, marginLeft: 6 }}
+                />
+              </label>
+              <label>
+                Extra on-time bonus
+                <input
+                  type="number"
+                  min={0}
+                  max={8}
+                  value={extraTimely}
+                  onChange={(e) => setExtraTimely(+e.target.value)}
+                />
+              </label>
+              <label>
+                Extra late adjustment
+                <input
+                  type="number"
+                  min={-8}
+                  max={8}
+                  value={extraLate}
+                  onChange={(e) => setExtraLate(+e.target.value)}
                 />
               </label>
               <button className="primary" disabled={busy} onClick={runPareto}>
@@ -156,13 +163,13 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
               </button>
             </div>
           </div>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
+          {status}
           {opt && (
             <>
+              <p>
+                Saved thresholds · Urgent ≥ {opt.constraints.min_urgent_resolved_pct}% · Routine ≤{' '}
+                {opt.constraints.max_routine_backlog} · Timely ≥ {opt.constraints.min_timely_pct}%
+              </p>
               {opt.infeasibility_note && <p className="error">{opt.infeasibility_note}</p>}
               <div className="tablewrap">
                 <table>
@@ -183,7 +190,8 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                         <tr key={v.key} className={opt.recommended?.key === v.key ? 'selected' : ''}>
                           <td>
                             <b>
-                              +{v.timely_bonus} / +{v.overdue_bonus}
+                              +{v.timely_bonus} / {v.overdue_bonus >= 0 ? '+' : ''}
+                              {v.overdue_bonus}
                             </b>
                           </td>
                           <td>{v.worst_urgent_resolved.toFixed(1)}%</td>
@@ -197,7 +205,9 @@ export function Optimizer({ report, compare }: { report: Report; compare: (polic
                   </tbody>
                 </table>
               </div>
-              <p className="note">Runtime: {opt.runtime_seconds.toFixed(2)}s. Selection uses validation workloads only.</p>
+              <p className="note">
+                Runtime: {opt.runtime_seconds.toFixed(2)}s. Selection uses validation workloads only.
+              </p>
             </>
           )}
         </section>

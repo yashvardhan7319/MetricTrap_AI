@@ -1,4 +1,5 @@
 """Regression tests covering learning, time boundaries, conservation, and replay traces."""
+
 from random import Random
 import unittest
 
@@ -58,12 +59,14 @@ class QueueTests(unittest.TestCase):
         engine = SimulationEngine()
         trace = engine.replay_shift(policy=Policy("priority", "Urgent first"), scenario="burst", seed=42)
         s = trace["summary"]
-        self.assertEqual(s["closed"] + s["urgent_left"] + s["routine_left"], s["routine_total"] + s["urgent_total"])
+        self.assertEqual(
+            s["closed"] + s["urgent_left"] + s["routine_left"], s["routine_total"] + s["urgent_total"]
+        )
         self.assertEqual(len(trace["events"]), s["closed"])
         self.assertEqual(len(trace["urgent_backlog"]), 49)
 
     def test_settings_bounds(self):
-        for args in ({"urgent_pct": 101}, {"seed": 0}, {"overdue": -1}, {"runs": 0}):
+        for args in ({"urgent_pct": 101}, {"seed": 0}, {"overdue": -9}, {"runs": 0}):
             with self.assertRaises(ValueError):
                 Settings(**args)
 

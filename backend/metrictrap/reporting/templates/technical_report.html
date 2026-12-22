@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MetricTrap Technical Report · {{RUN_LABEL}}</title>
+  <style>
+    @page { size: A4; margin: 16mm 14mm; }
+    body { font: 10.5pt/1.45 Calibri, "Segoe UI", Arial, sans-serif; color: #1f2933; margin: 0; padding: 24px; max-width: 860px; }
+    h1 { font-size: 20pt; color: #16243d; margin: 0 0 4px; }
+    h2 { font-size: 12.5pt; color: #16243d; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin: 20px 0 8px; }
+    .meta { color: #52606d; font-size: 9pt; margin-bottom: 14px; }
+    .note { background: #f1f5f9; border-left: 3px solid #1d5fa7; padding: 8px 12px; font-size: 9.5pt; color: #334e68; margin: 10px 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 8px 0 12px; }
+    th, td { border-bottom: 1px solid #dce2ea; padding: 5px 6px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #f1f5f9; color: #16243d; font-weight: 600; }
+    pre { background: #f8fafc; border: 1px solid #dce2ea; padding: 10px; font-size: 8pt; overflow-x: auto; }
+    footer { margin-top: 24px; border-top: 1px solid #dce2ea; padding-top: 8px; font-size: 8.5pt; color: #627d98; }
+  </style>
+</head>
+<body>
+  <h1>MetricTrap · Technical Research Report</h1>
+  <div class="meta">Run: {{RUN_LABEL}} · Seed: {{SEED}} · Schema v{{SCHEMA_VERSION}}</div>
+  <div class="note"><strong>Methodological boundary:</strong> Simulated service-desk queue using {{SOURCE}}.</div>
+  <h2>1. Configuration &amp; Data Provenance</h2>
+  {{OVERVIEW_HTML}}
+  <h2>2. Policy Performance Across All Four Workloads</h2>
+  {{ALL_SCENARIOS_TABLE_HTML}}
+  <h2>3. Challenger Successive Halving Outcome</h2>
+  {{CHALLENGER_HTML}}
+  <h2>4. Validation Bonus Search</h2>
+  {{VALIDATION_TABLE_HTML}}
+  <h2>5. World Model vs Persistence Baseline</h2>
+  {{FORECAST_TABLE_HTML}}
+  <h2>6. Evidence-Backed Findings &amp; Risk Register</h2>
+  {{FINDINGS_TABLE_HTML}}
+  <h2>7. Reproducibility Appendix</h2>
+  <pre>{{SETTINGS_JSON}}</pre>
+  <footer>MetricTrap v1.1 · Technical report generated from validated structured run artifact · {{SOURCE}}</footer>
+</body>
+</html>

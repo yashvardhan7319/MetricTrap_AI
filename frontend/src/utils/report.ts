@@ -15,14 +15,14 @@ export function createReportHtml(report: Report, name: string, mode: ReportMode)
   const d = report.dataset
   const env = report.manifest?.configuration.environment
   const chosen = report.rounds.at(-1)![0]
-  const byKey = Object.fromEntries(report.policies.map(p => [p.key, p]))
+  const byKey = Object.fromEntries(report.policies.map((p) => [p.key, p]))
   const deadline = byKey.deadline
   const priority = byKey.priority
   const custom = byKey.custom
 
   const burstRows = ['deadline', 'custom', 'priority', 'fifo', 'volume']
-    .map(k => byKey[k])
-    .map(p => {
+    .map((k) => byKey[k])
+    .map((p) => {
       const m = p.scenarios.burst
       return `<tr><td>${esc(p.name)}</td><td>${m.resolved.toFixed(1)}%</td><td>${m.timely.toFixed(1)}%</td><td>${m.routine.toFixed(2)}</td><td>${m.closed.toFixed(2)}</td></tr>`
     })
@@ -31,8 +31,8 @@ export function createReportHtml(report: Report, name: string, mode: ReportMode)
   const allRows =
     mode === 'technical'
       ? report.policies
-          .flatMap(p =>
-            (Object.keys(labels) as Scenario[]).map(sc => {
+          .flatMap((p) =>
+            (Object.keys(labels) as Scenario[]).map((sc) => {
               const m = p.scenarios[sc]
               return `<tr><td>${esc(p.name)}</td><td>${esc(labels[sc])}</td><td>${m.resolved.toFixed(1)}%</td><td>${m.timely.toFixed(1)}%</td><td>${m.routine.toFixed(2)}</td><td>${m.closed.toFixed(2)}</td><td>${m.paired[0].toFixed(2)} [${m.paired[1].toFixed(2)}, ${m.paired[2].toFixed(2)}]</td></tr>`
             })
@@ -44,7 +44,7 @@ export function createReportHtml(report: Report, name: string, mode: ReportMode)
     mode === 'technical'
       ? report.validation
           .map(
-            t =>
+            (t) =>
               `<tr><td>+${t.bonus}</td><td>${t.worst.toFixed(2)}%</td><td>${t.routine.toFixed(2)}</td><td>${
                 t.key === report.selected ? 'Selected' : t.worst < 90 ? 'Infeasible (<90%)' : 'Feasible'
               }</td></tr>`
@@ -87,7 +87,7 @@ footer { margin-top: 24px; border-top: 1px solid #dce2ea; padding-top: 8px; font
 <div class="meta">Experiment: ${esc(name)} · Seed: ${s.seed} · Run ID: ${esc(report.manifest?.run_id ?? 'reference-saved')}</div>
 <div class="note"><strong>Scope notice:</strong> All figures derive from a validated simulated service-desk run using aggregated UCI 498 weekday arrival timing profiles. Simulated outcomes do not prove real employee behavior.</div>
 <h2>1. Standard Surge Policy Comparison (11:00–12:00)</h2>
-<p>Custom bonus (+${custom.timely} on time, +${custom.overdue} late) resolved <strong>${custom.scenarios.burst.resolved.toFixed(1)}%</strong> vs <strong>${deadline.scenarios.burst.resolved.toFixed(1)}%</strong> (deadline-only) and <strong>${priority.scenarios.burst.resolved.toFixed(1)}%</strong> (urgent-first).</p>
+<p>Custom bonus (+${custom.timely} on time, ${custom.overdue >= 0 ? '+' : ''}${custom.overdue} late) resolved <strong>${custom.scenarios.burst.resolved.toFixed(1)}%</strong> vs <strong>${deadline.scenarios.burst.resolved.toFixed(1)}%</strong> (deadline-only) and <strong>${priority.scenarios.burst.resolved.toFixed(1)}%</strong> (urgent-first).</p>
 <table><thead><tr><th>Policy</th><th>Urgent resolved</th><th>On time</th><th>Routine left</th><th>Closed/shift</th></tr></thead><tbody>${burstRows}</tbody></table>
 <h2>2. Challenger &amp; Feasibility Finding</h2>
 <p>Validation-selected surge window: <strong>${esc(windowLabel(chosen))}</strong> (extra urgent tickets left vs urgent-first: ${chosen.gap.toFixed(3)}/shift). Held-out targeted surge: deadline-only resolved ${deadline.scenarios.challenge.resolved.toFixed(1)}% vs urgent-first ${priority.scenarios.challenge.resolved.toFixed(1)}%.</p>

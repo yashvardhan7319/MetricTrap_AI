@@ -7,9 +7,10 @@ type TrendProps = {
   secondName: string
   burst: { start: number; width: number } | null
   position?: number
+  interval?: number
 }
 
-export function Trend({ first, second, firstName, secondName, burst, position }: TrendProps) {
+export function Trend({ first, second, firstName, secondName, burst, position, interval = 1 }: TrendProps) {
   const host = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(820)
   const [hover, setHover] = useState<number | null>(null)
@@ -20,16 +21,16 @@ export function Trend({ first, second, firstName, secondName, burst, position }:
   }, [])
   const ceiling = Math.max(1, Math.ceil(Math.max(...first, ...second) * 1.09))
   const end = Math.max(1, first.length - 1)
+  const slots = end * interval
   const height = 228
   const left = 32
   const right = 24
   const x = (i: number) => left + ((width - left - right) * i) / end
   const y = (n: number) => height - 27 - ((height - 44) * n) / ceiling
-  const line = (series: number[]) =>
-    series.map((value, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(value)).join(' ')
+  const line = (series: number[]) => series.map((value, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(value)).join(' ')
   const ticks = ceiling < 5 ? ceiling : 4
   const clock = (i: number) => {
-    const minutes = Math.round((i * 480) / end) + 480
+    const minutes = Math.round(i * interval * 10) + 480
     return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')
   }
   const cursor = hover === null ? null : Math.min(hover, end)
@@ -44,7 +45,9 @@ export function Trend({ first, second, firstName, secondName, burst, position }:
         height={height}
         role="img"
         aria-label={
-          'Open urgent tickets between 08:00 and 16:00. ' +
+          'Open urgent tickets between 08:00 and ' +
+          clock(end) +
+          '. ' +
           firstName +
           ' peaks at ' +
           Math.max(...first).toFixed(1) +
@@ -53,15 +56,15 @@ export function Trend({ first, second, firstName, secondName, burst, position }:
           ' peaks at ' +
           Math.max(...second).toFixed(1)
         }
-        onPointerMove={e => navigate(e.clientX)}
-        onPointerDown={e => navigate(e.clientX)}
+        onPointerMove={(e) => navigate(e.clientX)}
+        onPointerDown={(e) => navigate(e.clientX)}
         onPointerLeave={() => setHover(null)}
       >
         {burst && (
           <rect
-            x={x((end * burst.start) / 48)}
+            x={x((end * burst.start) / slots)}
             y={12}
-            width={Math.max(0, x((end * burst.width) / 48) - left)}
+            width={Math.max(0, x((end * burst.width) / slots) - left)}
             height={height - 39}
             fill="#eaf1fb"
           />
@@ -84,11 +87,11 @@ export function Trend({ first, second, firstName, secondName, burst, position }:
             </g>
           )
         })}
-        {Array.from({ length: 9 }, (_, hour) => hour)
-          .filter(n => n % (width < 340 ? 4 : width < 560 ? 2 : 1) === 0)
-          .map(h => (
-            <text key={h} x={x((end * h) / 8)} y={height - 4} textAnchor="middle">
-              {clock((end * h) / 8)}
+        {Array.from({ length: Math.floor(slots / 6) + 1 }, (_, hour) => hour)
+          .filter((n) => n % Math.max(1, Math.ceil((slots * 55) / (6 * width))) === 0)
+          .map((h) => (
+            <text key={h} x={x((h * 6) / interval)} y={height - 4} textAnchor="middle">
+              {clock((h * 6) / interval)}
             </text>
           ))}
         {[first, second].map((values, i) => (
@@ -105,14 +108,7 @@ export function Trend({ first, second, firstName, secondName, burst, position }:
         ))}
         {typeof position === 'number' && position >= 0 && position <= end && (
           <g>
-            <line
-              x1={x(position)}
-              x2={x(position)}
-              y1={12}
-              y2={y(0)}
-              stroke="#16243d"
-              strokeWidth="1.5"
-            />
+            <line x1={x(position)} x2={x(position)} y1={12} y2={y(0)} stroke="#16243d" strokeWidth="1.5" />
             {[first, second].map((values, i) => (
               <circle
                 key={i}

@@ -1,6 +1,24 @@
 import type { Settings } from './index'
 
-export type Environment = { urgent_minutes: number; deadline_minutes: number }
+export type Environment = {
+  urgent_minutes: number
+  deadline_minutes: number
+  num_agents?: number
+  shift_minutes?: number
+  routine_minutes?: number
+  agent_skills?: number[] | null
+  max_concurrent_urgent?: number | null
+  cooperation_mode?: 'independent' | 'team_shared_bonus'
+  service_variability?: 'deterministic' | 'bounded_stochastic'
+  arrival_counts?: number[] | null
+  perturbation?: {
+    start_slot: number
+    width_slots: number
+    extra_routine: number
+    extra_urgent: number
+    offline_agent: number | null
+  } | null
+}
 export type Configuration = { name: string; settings: Settings; environment: Environment }
 
 export type RunStatus = 'queued' | 'running' | 'cancelling' | 'completed' | 'cancelled' | 'failed' | 'interrupted'

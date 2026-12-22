@@ -58,7 +58,7 @@ export type Policy = {
 export type Report = {
   manifest?: {
     run_id: string
-    configuration: { environment: { urgent_minutes: number; deadline_minutes: number } }
+    configuration: { environment: import('./config').Environment }
   }
   version: number
   settings: Settings
@@ -80,7 +80,7 @@ export function describe(p: Policy) {
   if (p.key === 'priority') return 'Urgent queue first'
   if (p.key === 'fifo') return 'Oldest request first'
   if (!p.timely && !p.overdue) return '1 point per ticket'
-  return '+' + p.timely + ' on time, +' + p.overdue + ' late'
+  return '+' + p.timely + ' on time, ' + (p.overdue >= 0 ? '+' : '') + p.overdue + ' late'
 }
 
 export function validReport(value: unknown): value is Report {
@@ -107,30 +107,33 @@ export function validReport(value: unknown): value is Report {
       )
     )
       return false
+    const slots = (r.manifest?.configuration.environment.shift_minutes ?? 480) / 10
     const s = r.settings
     return (
-      [s.seed, s.runs, s.training, s.evaluation, s.tickets, s.urgent_pct, s.timely, s.overdue].every(Number.isInteger) &&
+      [s.seed, s.runs, s.training, s.evaluation, s.tickets, s.urgent_pct, s.timely, s.overdue].every(
+        Number.isInteger
+      ) &&
       r.rounds.length === 4 &&
       r.rounds.every(
         (round, i) =>
           round.length === [12, 6, 3, 2][i] &&
-          round.every(t => [t.start, t.width, t.gap, t.shifts].every(Number.isFinite))
+          round.every((t) => [t.start, t.width, t.gap, t.shifts].every(Number.isFinite))
       ) &&
       r.validation.length === 5 &&
-      r.validation.every(t => keys.includes(t.key) && [t.bonus, t.worst, t.routine].every(Number.isFinite)) &&
+      r.validation.every((t) => keys.includes(t.key) && [t.bonus, t.worst, t.routine].every(Number.isFinite)) &&
       r.policies.length === keys.length &&
       r.policies.every(
         (p, i) =>
           p.key === keys[i] &&
           typeof p.name === 'string' &&
           [p.timely, p.overdue].every(Number.isInteger) &&
-          (Object.keys(labels) as Scenario[]).every(k => {
+          (Object.keys(labels) as Scenario[]).every((k) => {
             const m = p.scenarios[k]
             return (
               summary(m) &&
               [m.mae, m.naive].every(Number.isFinite) &&
-              numbers(m.curve, 49) &&
-              numbers(m.predicted, 8) &&
+              numbers(m.curve, slots + 1) &&
+              numbers(m.predicted, Math.floor(slots / 6)) &&
               numbers(m.paired, 3) &&
               Array.isArray(m.seedResults) &&
               m.seedResults.every(summary)

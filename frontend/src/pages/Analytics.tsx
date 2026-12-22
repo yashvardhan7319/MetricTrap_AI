@@ -1,12 +1,23 @@
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 import { labels, type Report, type Scenario } from '../types'
-import { api, online } from '../services/api'
+import { useStudy } from '../hooks/useStudy'
+import { online } from '../services/api'
 
+type Behavior = {
+  decision_points_with_choice: number
+  cherry_picking_rate: number
+  late_skips: number
+  late_choices: number
+  resource_blocked_assignments: number
+  agent_urgent_imbalance: number
+}
+type DetectorScores = { accuracy?: number; precision: number; recall: number; f1: number; fpr: number }
 type AnomalyResult = {
   test_samples: number
-  rule_baseline: { precision: number; recall: number; f1: number; fpr: number }
-  isolation_forest: { precision: number; recall: number; f1: number; fpr: number }
+  rule_baseline: DetectorScores
+  isolation_forest: DetectorScores
+  supervised?: (DetectorScores & { model: string; transfer: Record<string, DetectorScores> }) | null
   limitation: string
 }
 
@@ -18,17 +29,33 @@ type CounterfactualResult = {
 }
 
 export function Analytics({ report }: { report: Report }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [anomaly, setAnomaly] = useState<AnomalyResult | null>(null)
-  const [cf, setCf] = useState<CounterfactualResult | null>(null)
+  const {
+    busy,
+    start,
+    status,
+    result: analysis
+  } = useStudy<{ anomaly: AnomalyResult; effects: CounterfactualResult; behavior: Record<string, Behavior> }>(
+    report,
+    'analytics'
+  )
 
-  const baseline = report.policies.find(p => p.key === 'deadline')!
-  const alternative = report.policies.find(p => p.key === 'custom')!
-  const priority = report.policies.find(p => p.key === 'priority')!
+  const anomaly = analysis?.anomaly
+  const detectors: [string, DetectorScores][] = []
+  if (anomaly) {
+    if (anomaly.supervised) {
+      const { model, transfer } = anomaly.supervised
+      detectors.push([model + ' · burst', anomaly.supervised])
+      detectors.push([model + ' · typical', transfer.typical], [model + ' · high volume', transfer.volume])
+    }
+    detectors.push(['Rule · burst', anomaly.rule_baseline], ['Isolation Forest · burst', anomaly.isolation_forest])
+  }
+  const cf = analysis?.effects
+  const baseline = report.policies.find((p) => p.key === 'deadline')!
+  const alternative = report.policies.find((p) => p.key === 'custom')!
+  const priority = report.policies.find((p) => p.key === 'priority')!
 
   const discrepancies = (Object.keys(labels) as Scenario[])
-    .map(k => {
+    .map((k) => {
       const gap = priority.scenarios[k].resolved - baseline.scenarios[k].resolved
       if (gap < 5) return null
       return {
@@ -41,35 +68,7 @@ export function Analytics({ report }: { report: Report }) {
     })
     .filter((x): x is NonNullable<typeof x> => x !== null)
 
-  async function runAdvancedAnalytics() {
-    setBusy(true)
-    setError('')
-    try {
-      const [aRes, cRes] = await Promise.all([
-        api<AnomalyResult>('/api/runs/anomaly-benchmark', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ seed: report.settings.seed, train_shifts: 150, eval_shifts: 60 })
-        }),
-        api<CounterfactualResult>('/api/predictions/counterfactual', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            seed: report.settings.seed,
-            timely_b: report.settings.timely,
-            overdue_b: report.settings.overdue,
-            eval_shifts: 60
-          })
-        })
-      ])
-      setAnomaly(aRes)
-      setCf(cRes)
-    } catch (e) {
-      setError(String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const runAdvancedAnalytics = () => start({ training_shifts: 150 })
 
   return (
     <>
@@ -89,7 +88,7 @@ export function Analytics({ report }: { report: Report }) {
             </thead>
             <tbody>
               {discrepancies.length > 0 ? (
-                discrepancies.map(item => (
+                discrepancies.map((item) => (
                   <tr key={item.scenario}>
                     <td>{item.scenario}</td>
                     <td>{item.severity}</td>
@@ -106,7 +105,9 @@ export function Analytics({ report }: { report: Report }) {
             </tbody>
           </table>
         </div>
-        <p className="note">Observed metric discrepancy inside the simulator; not proven real-world employee behavior.</p>
+        <p className="note">
+          Observed metric discrepancy inside the simulator; not proven real-world employee behavior.
+        </p>
       </section>
 
       {online && (
@@ -115,18 +116,26 @@ export function Analytics({ report }: { report: Report }) {
             <div>
               <h2>Detection ML benchmark &amp; heterogeneous causal effects</h2>
               <p>
-                Evaluate rule threshold vs. Isolation Forest on labeled simulated burst traces, plus load-stratified
-                counterfactual CIs.
+                Compare detectors on simulated shifts where routine work was chosen over feasible urgent work that would finish late.
               </p>
             </div>
             <button className="primary" disabled={busy} onClick={runAdvancedAnalytics}>
               <Play size={14} /> {busy ? 'Running evaluation…' : 'Run detection & causal check'}
             </button>
           </div>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
+          {status}
+          {analysis && (
+            <div className="copy">
+              <h3>Observed decisions · first training seed</h3>
+              {Object.entries(analysis.behavior).map(([name, b]) => (
+                <p key={name}>
+                  <b>{name}</b> · Routine chosen in {(100 * b.cherry_picking_rate).toFixed(1)}% of{' '}
+                  {b.decision_points_with_choice} choices · Late urgent skipped {b.late_skips}/{b.late_choices} ·
+                  Capacity blocked {b.resource_blocked_assignments} assignments · Urgent share spread{' '}
+                  {(100 * b.agent_urgent_imbalance).toFixed(1)} pp
+                </p>
+              ))}
+            </div>
           )}
           {anomaly && (
             <div className="tablewrap">
@@ -134,6 +143,7 @@ export function Analytics({ report }: { report: Report }) {
                 <thead>
                   <tr>
                     <th>Detector (n={anomaly.test_samples})</th>
+                    <th>Accuracy</th>
                     <th>Precision</th>
                     <th>Recall</th>
                     <th>F1</th>
@@ -141,27 +151,22 @@ export function Analytics({ report }: { report: Report }) {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>
-                      <b>Validation rule threshold</b>
-                    </td>
-                    <td>{anomaly.rule_baseline.precision.toFixed(3)}</td>
-                    <td>{anomaly.rule_baseline.recall.toFixed(3)}</td>
-                    <td>{anomaly.rule_baseline.f1.toFixed(3)}</td>
-                    <td>{anomaly.rule_baseline.fpr.toFixed(3)}</td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <b>Isolation Forest</b>
-                    </td>
-                    <td>{anomaly.isolation_forest.precision.toFixed(3)}</td>
-                    <td>{anomaly.isolation_forest.recall.toFixed(3)}</td>
-                    <td>{anomaly.isolation_forest.f1.toFixed(3)}</td>
-                    <td>{anomaly.isolation_forest.fpr.toFixed(3)}</td>
-                  </tr>
+                  {detectors.map(([name, scores]) => (
+                    <tr key={name}>
+                      <td><b>{name}</b></td>
+                      <td>{scores.accuracy == null ? '—' : (scores.accuracy * 100).toFixed(2) + '%'}</td>
+                      <td>{scores.precision.toFixed(3)}</td>
+                      <td>{scores.recall.toFixed(3)}</td>
+                      <td>{scores.f1.toFixed(3)}</td>
+                      <td>{scores.fpr.toFixed(3)}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
+          )}
+          {anomaly?.supervised === null && (
+            <p>Supervised evaluation requires both positive and negative shifts in training and validation.</p>
           )}
           {cf && (
             <div className="tablewrap">
@@ -175,7 +180,7 @@ export function Analytics({ report }: { report: Report }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(['overall', 'light_load', 'heavy_load'] as const).map(k => {
+                  {(['overall', 'light_load', 'heavy_load'] as const).map((k) => {
                     const row = cf[k]
                     if (!row) return null
                     return (
@@ -184,8 +189,9 @@ export function Analytics({ report }: { report: Report }) {
                           <b>{k.replace('_', ' ')}</b>
                         </td>
                         <td>
-                          {(row.delta_urgent_resolved_pp[0] >= 0 ? '+' : '') + row.delta_urgent_resolved_pp[0].toFixed(1)} [
-                          {row.delta_urgent_resolved_pp[1].toFixed(1)}, {row.delta_urgent_resolved_pp[2].toFixed(1)}]
+                          {(row.delta_urgent_resolved_pp[0] >= 0 ? '+' : '') +
+                            row.delta_urgent_resolved_pp[0].toFixed(1)}{' '}
+                          [{row.delta_urgent_resolved_pp[1].toFixed(1)}, {row.delta_urgent_resolved_pp[2].toFixed(1)}]
                         </td>
                         <td>
                           {(row.delta_routine_left[0] >= 0 ? '+' : '') + row.delta_routine_left[0].toFixed(2)} [
@@ -220,7 +226,7 @@ export function Analytics({ report }: { report: Report }) {
               </tr>
             </thead>
             <tbody>
-              {(Object.keys(labels) as Scenario[]).map(k => {
+              {(Object.keys(labels) as Scenario[]).map((k) => {
                 const a = baseline.scenarios[k]
                 const b = alternative.scenarios[k]
                 return (
@@ -254,8 +260,8 @@ export function Analytics({ report }: { report: Report }) {
               </tr>
             </thead>
             <tbody>
-              {report.policies.slice(0, 6).flatMap(p =>
-                (Object.keys(labels) as Scenario[]).map(k => {
+              {report.policies.slice(0, 6).flatMap((p) =>
+                (Object.keys(labels) as Scenario[]).map((k) => {
                   const m = p.scenarios[k]
                   return (
                     <tr key={p.key + k}>

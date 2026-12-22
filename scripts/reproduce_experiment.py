@@ -1,11 +1,6 @@
 """Verify deterministic reproduction of the saved reference report."""
 import json
-from pathlib import Path
-import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from metrictrap.config import reference_report_path
 from metrictrap.ml.evaluation.benchmark import Settings, experiment

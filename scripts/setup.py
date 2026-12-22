@@ -1,10 +1,26 @@
 """Verify local Python environment and required MetricTrap dependencies."""
+
 import importlib
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED = ("numpy", "fastapi", "uvicorn", "sqlalchemy", "alembic", "pydantic")
+REQUIRED = (
+    "metrictrap",
+    "numpy",
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "alembic",
+    "pydantic",
+    "scipy",
+    "sklearn",
+    "matplotlib",
+    "reportlab",
+    "docx",
+    "openpyxl",
+    "jinja2",
+)
 
 if __name__ == "__main__":
     print(f"Python: {sys.version.split()[0]}")
@@ -18,5 +34,7 @@ if __name__ == "__main__":
             print(f"  MISSING  {pkg}")
     profiles = ROOT / "data" / "profiles" / "arrivals.json"
     print(f"  {'OK' if profiles.exists() else 'MISSING'}  {profiles.relative_to(ROOT)}")
+    if not profiles.exists():
+        raise SystemExit("Missing arrival profiles")
     if missing:
-        raise SystemExit(f"Install missing packages: pip install -r requirements.txt")
+        raise SystemExit(f"Install missing packages: pip install -e .")

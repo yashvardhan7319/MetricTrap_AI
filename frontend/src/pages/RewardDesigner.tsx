@@ -8,14 +8,14 @@ export function RewardDesigner({ draft, update, next }: DraftProps) {
   return (
     <form
       className="panel copy"
-      onSubmit={e => {
+      onSubmit={(e) => {
         e.preventDefault()
         next()
       }}
     >
       <h2>Custom incentive policy</h2>
       <p>
-        Every completed ticket earns one point. Choose extra points for urgent tickets; the model learns a new policy
+        Every completed ticket earns one point. A negative late adjustment deducts points. The model learns a new policy
         when the experiment runs.
       </p>
       <div className="fields">
@@ -24,14 +24,14 @@ export function RewardDesigner({ draft, update, next }: DraftProps) {
           min={0}
           max={8}
           value={draft.settings.timely}
-          onChange={v => bonus('timely', v)}
+          onChange={(v) => bonus('timely', v)}
         />
         <NumberField
-          label="Late urgent bonus"
-          min={0}
+          label="Late urgent adjustment (-8 to +8)"
+          min={-8}
           max={8}
           value={draft.settings.overdue}
-          onChange={v => bonus('overdue', v)}
+          onChange={(v) => bonus('overdue', v)}
         />
       </div>
       <div className="tablewrap">

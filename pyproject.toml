@@ -4,17 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "metrictrap"
-version = "1.1.0"
+version = "1.2.0"
 description = "Software-only multi-agent incentive stress-testing simulator for operational KPIs."
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.12,<3.14"
 readme = "README.md"
-dependencies = [
-  "fastapi==0.115.12",
-  "uvicorn==0.34.2",
-  "numpy==2.2.5",
-  "sqlalchemy==2.0.41",
-  "alembic==1.16.2",
-]
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.package-data]
+metrictrap = ["reporting/templates/*.html"]
+"data.profiles" = ["arrivals.json"]
+"artifacts.experiments.reference" = ["report.json"]
+"frontend.dist" = ["*.css", "*.js", "*.html", "*.png", "*.ico"]
+"frontend.dist.assets" = ["*"]
 
 [tool.setuptools.packages.find]
-include = ["metrictrap*"]
+where = ["backend", "."]
+include = ["metrictrap*", "data.profiles", "frontend.dist", "frontend.dist.assets", "artifacts.experiments.reference"]

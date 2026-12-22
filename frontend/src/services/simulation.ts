@@ -29,6 +29,10 @@ export type ReplayPayload = {
     offline_agent: number | null
   } | null
   shift_index: number
+  agent_skills?: number[] | null
+  seed_index?: number
+  tournament_id?: string
+  algorithm?: string
   run_id?: string | null
 }
 

@@ -1,6 +1,6 @@
 # MetricTrap development instructions
 
-Read MetricTrap_Codex_Handoff.md in full before starting development; read README.md and MetricTrap_Project_Context.md for the tested baseline and reproducibility commands. The handoff contains the latest user-approved product direction and distinguishes proposed features from existing functionality.
+Read docs/development/MetricTrap_Codex_Handoff.md in full before starting development; read README.md and docs/development/MetricTrap_Project_Context.md for the tested baseline and reproducibility commands. The handoff contains the latest user-approved product direction and distinguishes proposed features from existing functionality.
 
 - Work incrementally in this project folder; preserve the verified baseline and tests. Do not replace it with a fresh scaffold.
 - Use free, local, CPU-compatible tooling, with no mandatory paid API, LLM, cloud service or additional hardware.

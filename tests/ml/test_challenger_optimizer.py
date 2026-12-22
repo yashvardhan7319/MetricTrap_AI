@@ -1,4 +1,5 @@
 """Phase 6 tests: equal-budget challenger comparison, multi-objective Pareto optimizer, and hyperparameter tuning."""
+
 import unittest
 
 from metrictrap.ml.challenger.search import compare_challenger_methods
@@ -12,7 +13,7 @@ class ChallengerOptimizerTests(unittest.TestCase):
         names = [m["method"] for m in res["methods"]]
         self.assertEqual(names, ["grid_search", "random_search", "adaptive_evolutionary"])
         for m in res["methods"]:
-            self.assertGreater(m["validation_budget"], 0)
+            self.assertEqual(m["validation_budget"], 96)
             self.assertIn("start_slot", m["best_scenario"])
 
     def test_multi_objective_pareto_and_infeasibility(self):

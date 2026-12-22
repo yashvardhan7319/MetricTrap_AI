@@ -20,7 +20,7 @@ export function csv(report: Report) {
       ...settings.map(([k]) => 'run_' + k)
     ].join(',')
   ]
-  report.policies.forEach(p => {
+  report.policies.forEach((p) => {
     for (const [scenario, stats] of Object.entries(p.scenarios)) {
       data.push(
         [
@@ -28,9 +28,11 @@ export function csv(report: Report) {
           p.name,
           p.timely,
           p.overdue,
-          ...fields.map(k => stats[k]),
+          ...fields.map((k) => stats[k]),
           ...stats.paired,
-          ...settings.map(([, v]) => v)
+          ...settings.map(([, v]) =>
+            typeof v === 'object' && v !== null ? '"' + JSON.stringify(v).replaceAll('"', '""') + '"' : v
+          )
         ].join(',')
       )
     }

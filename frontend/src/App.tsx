@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   BarChart3,
@@ -22,7 +22,7 @@ import {
 import sample from '../../artifacts/experiments/reference/report.json'
 import { labels, type Report, type Run, type Scenario, validReport } from './types'
 import type { Configuration } from './types/config'
-import { online } from './services/api'
+import { api, online } from './services/api'
 import { exportCsv } from './services/reports'
 import { useDefaultScenario } from './hooks/usePreference'
 import { NewExperiment } from './components/forms/NewExperiment'
@@ -72,14 +72,7 @@ const navItems = [
 
 type ViewId = (typeof navItems)[number]['id']
 
-const showScenarioPicker = new Set<ViewId>([
-  'overview',
-  'agents',
-  'simulation',
-  'compare',
-  'world',
-  'tournament'
-])
+const showScenarioPicker = new Set<ViewId>(['overview', 'agents', 'simulation', 'compare', 'world', 'tournament'])
 
 function defaultConfig(report: Report): Configuration {
   return {
@@ -92,6 +85,18 @@ function defaultConfig(report: Report): Configuration {
 }
 
 export function App() {
+  const [server, setServer] = useState<{ studies?: boolean; database?: string }>()
+  useEffect(() => {
+    if (!online) return
+    const controller = new AbortController()
+    api<{ studies?: boolean; database?: string }>('/api/health', { signal: controller.signal })
+      .then(setServer)
+      .catch(() => {
+        if (!controller.signal.aborted) setServer({})
+      })
+    return () => controller.abort()
+  }, [])
+  const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState<ViewId>('overview')
   const [browserRuns] = useState<Run[]>(readBrowserRuns)
   const [active, setActive] = useState<Run>(starter)
@@ -104,33 +109,53 @@ export function App() {
 
   const report = active.data
   const s = report.settings
+  const env = report.manifest?.configuration.environment
   const choose = (a: string, b: string) => {
     setLeft(a)
     setRight(b)
   }
 
   function activate(run: Run) {
+    setMenuOpen(false)
     setActive(run)
     setDraft(defaultConfig(run.data))
     setView('overview')
     choose('deadline', 'custom')
   }
 
-  const currentNav = navItems.find(item => item.id === view)!
+  const currentNav = navItems.find((item) => item.id === view)!
 
   return (
     <div className="shell">
-      <aside>
+      <aside className={menuOpen ? 'expanded' : ''}>
         <div className="logo">
           <div className="brand">
             <Activity size={18} strokeWidth={2.5} />
           </div>
-          MetricTrap
+          MetricTrap AI
+          <button
+            className="menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="navigation"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? 'Close menu' : 'Menu'}
+            <ChevronDown size={16} />
+          </button>
         </div>
         <div className="navhead">Experiment lab</div>
-        <nav>
-          {navItems.map(item => (
-            <button key={item.id} className={view === item.id ? 'current' : ''} onClick={() => setView(item.id)}>
+        <nav id="navigation">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              aria-current={view === item.id ? 'page' : undefined}
+              className={view === item.id ? 'current' : ''}
+              onClick={() => {
+                setMenuOpen(false)
+                setView(item.id)
+                window.scrollTo(0, 0)
+              }}
+            >
               <item.icon size={16} />
               {item.label}
             </button>
@@ -138,6 +163,18 @@ export function App() {
         </nav>
         <div className="runs">
           <div className="navhead">Loaded runs</div>
+          {active !== starter && !browserRuns.includes(active) && (
+            <button
+              className="picked"
+              onClick={() => {
+                setMenuOpen(false)
+                setView('overview')
+              }}
+            >
+              <History size={14} />
+              {active.name}
+            </button>
+          )}
           {[...browserRuns, starter].map((run, i) => (
             <button key={i} className={active === run ? 'picked' : ''} onClick={() => activate(run)}>
               <History size={14} />
@@ -148,8 +185,10 @@ export function App() {
         <div className="dataset">
           <Database size={16} />
           <div>
-            <b>UCI incident log</b>
-            <small>{report.dataset.incidents.toLocaleString()} incidents</small>
+            <b>{env?.arrival_counts ? 'Custom CSV' : 'UCI incident log'}</b>
+            <small>
+              {env?.arrival_counts ? '42 timing weights' : report.dataset.incidents.toLocaleString() + ' incidents'}
+            </small>
           </div>
         </div>
       </aside>
@@ -178,12 +217,24 @@ export function App() {
           </div>
         </div>
         <div className="page">
+          {server && !server.studies && (
+            <div className="warning" role="alert">
+              <p>
+                This dashboard needs the updated local server. Restart MetricTrap AI before submitting experiments or
+                analyses.
+              </p>
+            </div>
+          )}
+          {server?.database && server.database !== 'runs.sqlite3' && (
+            <div className="insight">Separate experiment history · {server.database}</div>
+          )}
           <div className="row wrap">
             <div>
               <h1>{currentNav.label}</h1>
               {view !== 'history' && (
                 <p>
-                  2 simulated agents · {s.evaluation} test shifts per scenario · {s.runs} training seeds · seed {s.seed}
+                  {env?.num_agents ?? 2} simulated agents · {s.evaluation} test shifts per scenario · {s.runs} training
+                  seeds · seed {s.seed}
                 </p>
               )}
             </div>
@@ -192,7 +243,7 @@ export function App() {
                 <select
                   aria-label="Workload"
                   value={scenario}
-                  onChange={e => setScenario(e.target.value as Scenario)}
+                  onChange={(e) => setScenario(e.target.value as Scenario)}
                 >
                   {Object.entries(labels).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -232,7 +283,7 @@ export function App() {
               next={() => (online ? setModal(draft) : setView('optimizer'))}
             />
           )}
-          {view === 'simulation' && <Simulation report={report} scenario={scenario} online={online} />}
+          {view === 'simulation' && <Simulation key={scenario} report={report} scenario={scenario} online={online} />}
           {view === 'compare' && (
             <PolicyComparison report={report} scenario={scenario} left={left} right={right} choose={choose} />
           )}
@@ -250,7 +301,7 @@ export function App() {
           {view === 'optimizer' && (
             <Optimizer
               report={report}
-              compare={p => {
+              compare={(p) => {
                 choose('volume', p)
                 setView('compare')
               }}
@@ -259,11 +310,11 @@ export function App() {
           {view === 'tournament' && <ModelTournament report={report} scenario={scenario} />}
           {view === 'analytics' && <Analytics report={report} />}
           {view === 'reports' && <Reports report={report} name={active.name} online={online} />}
-          {view === 'history' && <ExperimentHistory open={activate} retry={cfg => setModal(cfg)} />}
+          {view === 'history' && <ExperimentHistory open={activate} retry={(cfg) => setModal(cfg)} />}
           {view === 'settings' && (
             <Settings
               value={defaultScenario}
-              change={next => {
+              change={(next) => {
                 setDefaultScenario(next)
                 setScenario(next)
               }}
@@ -272,8 +323,9 @@ export function App() {
           )}
 
           <footer>
-            {online ? 'Local simulator (FastAPI + SQLite)' : 'Offline reference view'} · Seed {s.seed} · UCI 498 arrival
-            timing with simulated rewards and service times
+            {online ? 'Local simulator (FastAPI + SQLite)' : 'Offline reference view'} · Seed {s.seed} ·{' '}
+            {env?.arrival_counts ? 'Custom arrival timing' : 'UCI 498 arrival timing'} with simulated rewards and
+            service times
           </footer>
         </div>
       </main>

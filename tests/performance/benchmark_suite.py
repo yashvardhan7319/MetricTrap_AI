@@ -1,5 +1,8 @@
 """Comprehensive performance & ML benchmark script recording real measured metrics on this PC."""
+
+import argparse
 import json
+from pathlib import Path
 from time import perf_counter
 
 from metrictrap.ml.challenger.search import compare_challenger_methods
@@ -23,10 +26,16 @@ def run_all_benchmarks() -> dict:
 
     t0 = perf_counter()
     out["anomaly_detection"] = evaluate_anomaly_detectors(seed=42, train_shifts=150, eval_shifts=60)
+    out["detector_repeats"] = [
+        evaluate_anomaly_detectors(seed=seed, train_shifts=150, eval_shifts=60)
+        for seed in (73, 101, 203, 304, 519, 628, 737, 846, 955)
+    ]
     out["anomaly_seconds"] = round(perf_counter() - t0, 3)
 
     t0 = perf_counter()
-    out["world_models"] = benchmark_world_models(policy_key="deadline", seed=42, train_shifts=80, eval_shifts=40)
+    out["world_models"] = benchmark_world_models(
+        policy_key="deadline", seed=42, train_shifts=80, eval_shifts=40
+    )
     out["world_models_seconds"] = round(perf_counter() - t0, 3)
 
     t0 = perf_counter()
@@ -41,5 +50,13 @@ def run_all_benchmarks() -> dict:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
     summary = run_all_benchmarks()
-    print(json.dumps(summary, indent=2))
+    encoded = json.dumps(summary, indent=2, allow_nan=False)
+    if args.output:
+        args.output.write_text(encoded + "\n", encoding="utf-8", newline="\n")
+        print({k: v for k, v in summary.items() if k.endswith("seconds")})
+    else:
+        print(encoded)

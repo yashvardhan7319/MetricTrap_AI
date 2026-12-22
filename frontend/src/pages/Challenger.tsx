@@ -1,14 +1,22 @@
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 import { clock, windowLabel, type Report } from '../types'
-import { api, online } from '../services/api'
+import { useStudy } from '../hooks/useStudy'
+import { online } from '../services/api'
 
 type ChallengerBench = {
   methods: {
     method: string
     name: string
     validation_budget: number
-    best_scenario: { start_slot: number; width_slots: number; volume_scale: number; urgent_slots: number }
+    best_scenario: {
+      start_slot: number
+      width_slots: number
+      volume_scale: number
+      urgent_slots: number
+      absence: boolean
+      resource_cap: number | null
+    }
     validation_gap: number
     held_out_gap: number
     runtime_seconds: number
@@ -18,31 +26,15 @@ type ChallengerBench = {
 
 export function Challenger({ report, compare }: { report: Report; compare: () => void }) {
   const [index, setIndex] = useState(report.rounds.length - 1)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [bench, setBench] = useState<ChallengerBench | null>(null)
+  const [budget, setBudget] = useState(144)
+  const { busy, start, status, result: bench } = useStudy<ChallengerBench>(report, 'challenger')
 
   const chosen = report.rounds.at(-1)![0]
-  const deadline = report.policies.find(p => p.key === 'deadline')!.scenarios.challenge
-  const priority = report.policies.find(p => p.key === 'priority')!.scenarios.challenge
+  const deadline = report.policies.find((p) => p.key === 'deadline')!.scenarios.challenge
+  const priority = report.policies.find((p) => p.key === 'priority')!.scenarios.challenge
   const gap = deadline.left - priority.left
 
-  async function runComparison() {
-    setBusy(true)
-    setError('')
-    try {
-      const data = await api<ChallengerBench>('/api/policies/challenger-benchmark', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seed: report.settings.seed, budget_evaluations: 144, eval_shifts: 40 })
-      })
-      setBench(data)
-    } catch (e) {
-      setError(String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const runComparison = () => start({ budget_evaluations: budget, eval_shifts: 40 })
 
   return (
     <>
@@ -64,7 +56,7 @@ export function Challenger({ report, compare }: { report: Report; compare: () =>
       <section className="panel results">
         <div className="row wrap">
           <h2>Challenger search</h2>
-          <select aria-label="Search round" value={index} onChange={e => setIndex(+e.target.value)}>
+          <select aria-label="Search round" value={index} onChange={(e) => setIndex(+e.target.value)}>
             {report.rounds.map((r, i) => (
               <option key={i} value={i}>
                 Round {i + 1} · {r.length} windows
@@ -93,7 +85,9 @@ export function Challenger({ report, compare }: { report: Report; compare: () =>
             </tbody>
           </table>
         </div>
-        <div className="note">The search uses validation shifts only. An early elimination can discard a harder window.</div>
+        <div className="note">
+          The search uses validation shifts only. An early elimination can discard a harder window.
+        </div>
       </section>
 
       {online && (
@@ -106,15 +100,15 @@ export function Challenger({ report, compare }: { report: Report; compare: () =>
                 service-duration stressors under matched validation budgets.
               </p>
             </div>
-            <button className="primary" disabled={busy} onClick={runComparison}>
+            <label>
+              Validation budget{' '}
+              <input type="number" min={36} max={600} value={budget} onChange={(e) => setBudget(+e.target.value)} />
+            </label>
+            <button className="primary" disabled={busy || budget < 36 || budget > 600} onClick={runComparison}>
               <Play size={14} /> {busy ? 'Searching stressors…' : 'Compare challenger methods'}
             </button>
           </div>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
+          {status}
           {bench && (
             <>
               <div className="tablewrap">
@@ -130,15 +124,18 @@ export function Challenger({ report, compare }: { report: Report; compare: () =>
                     </tr>
                   </thead>
                   <tbody>
-                    {bench.methods.map(m => (
+                    {bench.methods.map((m) => (
                       <tr key={m.method}>
                         <td>
                           <b>{m.name}</b>
                         </td>
                         <td>{m.validation_budget}</td>
                         <td>
-                          {clock(m.best_scenario.start_slot)}–{clock(m.best_scenario.start_slot + m.best_scenario.width_slots)}{' '}
-                          · {m.best_scenario.volume_scale}× vol · {m.best_scenario.urgent_slots * 10}m
+                          {clock(m.best_scenario.start_slot)}–
+                          {clock(m.best_scenario.start_slot + m.best_scenario.width_slots)} ·{' '}
+                          {m.best_scenario.volume_scale}× urgent · {m.best_scenario.urgent_slots * 10}m
+                          {m.best_scenario.absence && ' · A1 offline'}
+                          {m.best_scenario.resource_cap && ' · cap 1'}
                         </td>
                         <td>{m.validation_gap.toFixed(3)}</td>
                         <td>{m.held_out_gap.toFixed(3)}</td>

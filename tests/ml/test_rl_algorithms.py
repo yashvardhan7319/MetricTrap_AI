@@ -1,4 +1,5 @@
 """Phase 3 tests: Double DQN, Independent PPO, MAPPO, checkpoints, and fair tournament."""
+
 import unittest
 
 from metrictrap.ml.reinforcement_learning.trainer import IMPLEMENTED_ALGORITHMS, run_rl_tournament
@@ -16,7 +17,7 @@ class RLAlgorithmTests(unittest.TestCase):
         for expected in (*IMPLEMENTED_ALGORITHMS, "priority", "fifo", "edf", "sjf"):
             self.assertIn(expected, algos)
         for row in res_a["standings"]:
-            for sc in ("typical", "burst", "volume"):
+            for sc in ("typical", "burst", "volume", "stress"):
                 m = row["scenarios"][sc]
                 self.assertTrue(0 <= m["timely"] <= m["resolved"] <= 100)
                 self.assertGreaterEqual(m["routine"], 0)

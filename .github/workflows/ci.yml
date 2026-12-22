@@ -5,9 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -23,6 +28,7 @@ jobs:
       matrix:
         engine: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -34,8 +40,21 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -r requirements-dev.txt
-      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
+      - name: Configure non-interactive APT with timeouts and retries
+        run: |
+          sudo tee /etc/apt/apt.conf.d/99-ci-noninteractive >/dev/null <<'EOF'
+          Acquire::Retries "3";
+          Acquire::http::Timeout "20";
+          Acquire::https::Timeout "20";
+          DPkg::Lock::Timeout "120";
+          DPkg::Options { "--force-confdef"; "--force-confold"; };
+          EOF
+      - name: Install Playwright system dependencies and browser
         working-directory: frontend
+        run: |
+          NODE_BIN="$(which node)"
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a "$NODE_BIN" ./node_modules/playwright-core/cli.js install-deps ${{ matrix.engine }}
+          ./node_modules/.bin/playwright-core install ${{ matrix.engine }}
       - run: python -m tests.browser_suite
         env:
           METRICTRAP_TEST_BROWSER: ${{ matrix.engine }}

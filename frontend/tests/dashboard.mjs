@@ -185,6 +185,7 @@ try {
   assert.equal(await exports.count(), 9)
   for (const control of await exports.all()) {
     const label = (await control.textContent())?.trim() || 'export'
+    await control.scrollIntoViewIfNeeded()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 30000 }).catch((err) => {
         throw new Error('Download timed out for "' + label + '": ' + err.message)
